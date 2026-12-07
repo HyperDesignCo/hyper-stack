@@ -65,8 +65,18 @@ jobs:
           xattr -dr com.apple.quarantine "/Applications/Hyper Stack.app"   # no one can click "Open" here
           open "/Applications/Hyper Stack.app"
           sleep 15
-          pgrep -fl "Hyper Stack.app/Contents/MacOS/hyper ui --serve"
           screencapture -x app.png || true
+          if ! pgrep -fl "Hyper Stack.app/Contents/MacOS/hyper ui --serve"; then
+            echo "--- processes"; ps -axww -o pid,ppid,command | grep -i hyper | grep -v grep || true
+            home="$HOME/Library/Application Support/HyperStack"
+            echo "--- files"; find "$home" -maxdepth 3 -type f | head -30 || true
+            echo "--- ui.log"; cat "$home/logs/ui.log" || true
+            echo "--- system log"; log show --last 2m --style compact --predicate 'process == "hyper" OR eventMessage CONTAINS "hyperstack"' | tail -40 || true
+            echo "--- run by hand"; "/Applications/Hyper Stack.app/Contents/MacOS/hyper"; sleep 8
+            ps -axww -o pid,ppid,command | grep -i hyper | grep -v grep || true
+            cat "$home/logs/ui.log" || true
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
