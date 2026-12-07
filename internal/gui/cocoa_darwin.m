@@ -88,6 +88,11 @@ static BOOL quitting;
     act(@"quit", @"");
     return NSTerminateCancel;
 }
+// Opening Hyper Stack.app again (Finder, Launchpad) shows the window.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)s hasVisibleWindows:(BOOL)visible {
+    hs_show();
+    return NO;
+}
 @end
 
 // ---------------------------------------------------------------- building blocks

@@ -1,0 +1,76 @@
+name: mac
+
+# Builds, signs and notarizes the Mac programs and the DMG, then installs the app
+# from the DMG to check it opens. Used by the release workflow.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  push:
+    branches: [mac-signing]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build both processors
+        env:
+          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          date=$(date -u +%Y-%m-%d)
+          pkg=github.com/hyperdesign/hyper-stack/internal/cli
+          mkdir macbin
+          for arch in arm64 amd64; do
+            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X $pkg.Version=$VERSION -X $pkg.Commit=$commit -X $pkg.Date=$date" \
+              -o macbin/hyper-darwin-$arch ./cmd/hyper
+          done
+          file macbin/*
+
+      - name: Package, sign and notarize
+        env:
+          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash scripts/mac-app.sh "$VERSION" macbin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macbin
+          path: macbin/
+
+      - name: Install the app from the DMG and open it
+        run: |
+          # Mark it as downloaded from the internet, so Gatekeeper really checks it.
+          cp macbin/HyperStack-mac.dmg "$RUNNER_TEMP/dl.dmg"
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$RUNNER_TEMP/dl.dmg"
+          hdiutil attach "$RUNNER_TEMP/dl.dmg" -nobrowse -mountpoint "$RUNNER_TEMP/vol"
+          cp -R "$RUNNER_TEMP/vol/Hyper Stack.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/vol"
+          spctl --assess --type execute --verbose=4 "/Applications/Hyper Stack.app"
+          xattr -dr com.apple.quarantine "/Applications/Hyper Stack.app"   # no one can click "Open" here
+          open "/Applications/Hyper Stack.app"
+          sleep 15
+          pgrep -fl "Hyper Stack.app/Contents/MacOS/hyper ui --serve"
+          screencapture -x app.png || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-app-screenshot
+          path: app.png
+          if-no-files-found: ignore

@@ -48,10 +48,15 @@ if ($MacDir) {
         Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED
     }
 }
+$assets = @('hyper-windows-amd64.zip', 'hyper-darwin-arm64', 'hyper-darwin-amd64', 'install.ps1', 'install.sh')
+if ($MacDir -and (Test-Path (Join-Path $MacDir 'HyperStack-mac.dmg'))) {
+    Copy-Item (Join-Path $MacDir 'HyperStack-mac.dmg') "$dist\HyperStack-mac.dmg"
+    $assets += 'HyperStack-mac.dmg'
+}
 Copy-Item "$root\scripts\install.ps1" "$dist\install.ps1"
 Copy-Item "$root\scripts\install.sh" "$dist\install.sh"
 
-$lines = foreach ($f in 'hyper-windows-amd64.zip', 'hyper-darwin-arm64', 'hyper-darwin-amd64', 'install.ps1', 'install.sh') {
+$lines = foreach ($f in $assets) {
     $h = (Get-FileHash "$dist\$f" -Algorithm SHA256).Hash.ToLower()
     "$h  $f"
 }
