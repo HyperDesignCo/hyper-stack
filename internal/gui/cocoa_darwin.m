@@ -408,6 +408,9 @@ static void fillPopup(NSPopUpButton *p, NSArray<NSString *> *items, NSArray<NSSt
     *shown = items;
 }
 
+// An empty list arrives from Go as null (NSNull here), which cannot be iterated.
+static NSArray *list(id v) { return [v isKindOfClass:[NSArray class]] ? v : @[]; }
+
 void hs_update(const char *json) {
     NSData *d = [S(json) dataUsingEncoding:NSUTF8StringEncoding];
     later(^{
@@ -420,16 +423,16 @@ void hs_update(const char *json) {
         buttons[@"stopall"].enabled = all;
         loginCheck.state = [o[@"loginOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
         settingsText.string = o[@"settings"] ?: @"";
-        fillPopup(phpPop, o[@"php"] ?: @[], &shownPHP);
-        NSArray *logs = o[@"logs"] ?: @[];
+        fillPopup(phpPop, list(o[@"php"]), &shownPHP);
+        NSArray *logs = list(o[@"logs"]);
         BOOL first = shownLogs == nil || shownLogs.count == 0;
         fillPopup(logPop, logs, &shownLogs);
         if (first && logs.count > 0) act(@"logfile", logs[0]);
 
         NSMutableArray *names = [NSMutableArray array], *rows = [NSMutableArray array];
-        for (NSDictionary *s in o[@"sites"] ?: @[]) {
+        for (NSDictionary *s in list(o[@"sites"])) {
             [names addObject:s[@"name"] ?: @""];
-            [rows addObject:s[@"cells"] ?: @[]];
+            [rows addObject:list(s[@"cells"])];
         }
         siteNames = names;
         siteData.rows = rows;
@@ -440,7 +443,7 @@ void hs_update(const char *json) {
         if (idx >= 0) {
             [siteTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)idx] byExtendingSelection:NO];
         }
-        svcData.rows = o[@"services"] ?: @[];
+        svcData.rows = list(o[@"services"]);
         [svcTable reloadData];
     });
 }
