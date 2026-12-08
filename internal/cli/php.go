@@ -13,7 +13,7 @@ import (
 func phpCmd(run func(func(context.Context, *app.App, []string) error) func(*cobra.Command, []string) error) *cobra.Command {
 	return &cobra.Command{
 		Use:   "php [version] [folder]",
-		Short: "Show or change the PHP version of a project (7.4, 8.0, 8.1, 8.2, 8.3, 8.4)",
+		Short: "Show or change the PHP version of a project (7.4 on Windows only, 8.0, 8.1, 8.2, 8.3, 8.4)",
 		Long: `Without a version it shows what the project runs on. With one it saves the version in the
 project's hyper.json and restarts the project on it. Handy when upgrading an old project step by step:
 

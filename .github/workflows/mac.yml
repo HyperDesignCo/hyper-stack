@@ -1,0 +1,103 @@
+name: mac
+
+# Builds, signs and notarizes the Mac programs and the DMG, then installs the app
+# from the DMG to check it opens. Used by the release workflow.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  push:
+    branches: [mac-signing]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build both processors
+        env:
+          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          date=$(date -u +%Y-%m-%d)
+          pkg=github.com/hyperdesign/hyper-stack/internal/cli
+          mkdir macbin
+          for arch in arm64 amd64; do
+            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X $pkg.Version=$VERSION -X $pkg.Commit=$commit -X $pkg.Date=$date" \
+              -o macbin/hyper-darwin-$arch ./cmd/hyper
+          done
+          file macbin/*
+
+      - name: Package, sign and notarize
+        env:
+          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash scripts/mac-app.sh "$VERSION" macbin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macbin
+          path: macbin/
+
+      - name: Install the app from the DMG and open it
+        run: |
+          # Mark it as downloaded from the internet, so Gatekeeper really checks it.
+          cp macbin/HyperStack-mac.dmg "$RUNNER_TEMP/dl.dmg"
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$RUNNER_TEMP/dl.dmg"
+          hdiutil attach "$RUNNER_TEMP/dl.dmg" -nobrowse -mountpoint "$RUNNER_TEMP/vol"
+          cp -R "$RUNNER_TEMP/vol/Hyper Stack.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/vol"
+          spctl --assess --type execute --verbose=4 "/Applications/Hyper Stack.app"
+          xattr -dr com.apple.quarantine "/Applications/Hyper Stack.app"   # no one can click "Open" here
+          open "/Applications/Hyper Stack.app"
+          sleep 15
+          screencapture -x app.png || true
+          if ! pgrep -fl "Hyper Stack.app/Contents/MacOS/hyper ui --serve"; then
+            echo "--- processes"; ps -axww -o pid,ppid,command | grep -i hyper | grep -v grep || true
+            home="$HOME/Library/Application Support/HyperStack"
+            echo "--- files"; find "$home" -maxdepth 3 -type f | head -30 || true
+            echo "--- ui.log"; cat "$home/logs/ui.log" || true
+            echo "--- system log"; log show --last 2m --style compact --predicate 'process == "hyper" OR eventMessage CONTAINS "hyperstack"' | tail -40 || true
+            echo "--- run by hand"; "/Applications/Hyper Stack.app/Contents/MacOS/hyper"; sleep 8
+            ps -axww -o pid,ppid,command | grep -i hyper | grep -v grep || true
+            cat "$home/logs/ui.log" || true
+            exit 1
+          fi
+          pkill -f "Hyper Stack.app/Contents/MacOS/hyper" || true
+
+      # What the window's Install button does, run with the signed program from the
+      # app (hardened runtime), then the command line tool copied out of the app.
+      - name: Install and serve a project with the signed app
+        run: |
+          hyper="/Applications/Hyper Stack.app/Contents/MacOS/hyper"
+          export HS="$RUNNER_TEMP/hs"
+          "$hyper" install --dir "$HS" --http-port 8080 --https-port 8443 --mysql-port 3307
+          mkdir -p "$HS/www/blog"
+          echo '<?php echo "PHP ", PHP_VERSION, PHP_EOL;' > "$HS/www/blog/index.php"
+          "$hyper" up --all
+          /usr/bin/curl -sS https://blog.test:8443/ | tee out.txt
+          grep -q "PHP 8.3" out.txt
+          "$hyper" self-install
+          "$HOME/Library/Application Support/HyperStack/app/hyper" status
+          "$hyper" down --all
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-app-screenshot
+          path: app.png
+          if-no-files-found: ignore

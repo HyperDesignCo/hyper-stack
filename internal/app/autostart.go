@@ -25,6 +25,10 @@ func (a *App) SetLoginAutostart(on bool) error {
 		return err
 	}
 	exe := filepath.Join(dir, config.ExeName())
+	// Opened from Hyper Stack.app: start that app at login, no self-install needed.
+	if cur, err := os.Executable(); err == nil && strings.Contains(cur, ".app/Contents/MacOS/") {
+		exe = cur
+	}
 	if on {
 		if _, err := os.Stat(exe); err != nil {
 			return fmt.Errorf("hyper is not installed for your user yet. Run: hyper self-install --autostart")

@@ -6,7 +6,7 @@ Status: **Windows and macOS are supported.** The macOS version is tested on ever
 
 Hyper Stack is open source and free to use. You do not need a GitHub account to install it: the installers below download the latest release from this repository's [Releases](https://github.com/HyperDesignCo/hyper-stack/releases) page and check its SHA-256 checksum before installing anything.
 
-Current release: **v0.8.3**. The Windows and macOS programs are built by GitHub Actions from the tagged source.
+Current release: **v0.8.4**. The Windows and macOS programs are built by GitHub Actions from the tagged source.
 
 ## Install (Windows)
 
@@ -17,7 +17,7 @@ irm https://github.com/HyperDesignCo/hyper-stack/releases/latest/download/instal
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Install
 ```
 
-Options: `-Version v0.8.3` (install a specific release), `-Autostart` (start at sign-in), `-Install` (also run `hyper install`).
+Options: `-Version v0.8.4` (install a specific release), `-Autostart` (start at sign-in), `-Install` (also run `hyper install`).
 
 It puts `hyper.exe` on your PATH, adds a **Hyper Stack** Start menu entry, then asks **where to install**:
 
@@ -37,14 +37,26 @@ hyper install --dir D:\Hyper --http-port 8080 --https-port 8443 --mysql-port 330
 
 ## macOS
 
-Open **Terminal** and run:
+1. Download **[HyperStack-mac.dmg](https://github.com/HyperDesignCo/hyper-stack/releases/latest/download/HyperStack-mac.dmg)**.
+2. Open it and drag **Hyper Stack** onto **Applications**.
+3. Open Hyper Stack from Applications and press **Install** (about 400 MB). Its icon is in the menu bar.
+
+The app is signed with Hyper Design's Apple Developer ID and notarized by Apple, and runs on Apple Silicon and Intel.
+
+The app alone does not add the `hyper` command to Terminal. To get it as well, run once, then open a new Terminal window:
+
+```bash
+"/Applications/Hyper Stack.app/Contents/MacOS/hyper" self-install
+```
+
+### Install from Terminal instead
 
 ```bash
 curl -fsSL https://github.com/HyperDesignCo/hyper-stack/releases/latest/download/install.sh -o install.sh
 bash install.sh --install
 ```
 
-Options: `--version v0.8.3` (install a specific release), `--autostart` (start at login), `--install` (also run `hyper install`, about 400 MB). Without `--install`, open a new Terminal and run `hyper install` yourself.
+Options: `--version v0.8.4` (install a specific release), `--autostart` (start at login), `--install` (also run `hyper install`, about 400 MB). Without `--install`, open a new Terminal and run `hyper install` yourself.
 
 It puts `hyper` on your PATH (new Terminal windows), then asks where to install, like on Windows. macOS asks for your password **once** (to trust the local certificate and allow hosts-file edits).
 
@@ -56,11 +68,11 @@ What differs from Windows:
 - Needs **macOS 14 or newer** (the MySQL build from Oracle is built for it). Tested on macOS 26 only.
 - A native window with a menu bar icon, same screens as Windows (`hyper ui`). Closing the window keeps your sites running; **Quit** in the menu bar icon closes the app. The browser version is under **Open in the browser** there. `hyper self-install --autostart` starts it at login.
 - Firefox keeps its own certificate list: import the Hyper Stack CA there once, or use Safari/Chrome.
-- Tested on Apple Silicon. Intel Macs build and are expected to work but are not tested.
+- Tested on Apple Silicon. The Intel half of the app is built but not tested.
 
 ## Use
 
-1. Open **Hyper Stack** from the Start menu (or run `hyper ui`). On Windows this is a normal desktop window with a tray icon: closing the window keeps your sites running, **Quit** in the tray menu closes the app. **Open www folder** opens the folder in Explorer. The tray menu also has **Open in the browser** for the web version of the same screens.
+1. Open **Hyper Stack** from the Start menu or from Applications on a Mac (or run `hyper ui`). On Windows this is a normal desktop window with a tray icon: closing the window keeps your sites running, **Quit** in the tray menu closes the app. **Open www folder** opens the folder in Explorer. The tray menu also has **Open in the browser** for the web version of the same screens.
 2. Put a project folder inside `www`, for example `www\blog`.
 3. Click **Start** (or **Start all**), or run `hyper up --all`. Open `https://blog.test`.
 
