@@ -16,7 +16,7 @@ func main() {
 		os.Exit(2)
 	}
 	dir := filepath.Clean(os.Args[1])
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // the build script chooses this folder
 		fail(err)
 	}
 	for _, s := range []int{16, 32, 128, 256, 512} {

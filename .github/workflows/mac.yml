@@ -87,8 +87,7 @@ jobs:
           export HS="$RUNNER_TEMP/hs"
           "$hyper" install --dir "$HS" --http-port 8080 --https-port 8443 --mysql-port 3307
           mkdir -p "$HS/www/blog"
-          echo '<?php echo "PHP ", PHP_VERSION, "
-";' > "$HS/www/blog/index.php"
+          echo '<?php echo "PHP ", PHP_VERSION, PHP_EOL;' > "$HS/www/blog/index.php"
           "$hyper" up --all
           /usr/bin/curl -sS https://blog.test:8443/ | tee out.txt
           grep -q "PHP 8.3" out.txt
