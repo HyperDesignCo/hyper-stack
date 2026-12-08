@@ -8,8 +8,6 @@ on:
       version:
         type: string
         required: true
-  push:
-    branches: [mac-signing]
 
 jobs:
   build:
@@ -25,7 +23,7 @@ jobs:
 
       - name: Build both processors
         env:
-          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+          VERSION: ${{ inputs.version }}
         run: |
           commit=$(git rev-parse --short HEAD)
           date=$(date -u +%Y-%m-%d)
@@ -40,7 +38,7 @@ jobs:
 
       - name: Package, sign and notarize
         env:
-          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+          VERSION: ${{ inputs.version }}
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
@@ -77,6 +75,24 @@ jobs:
             cat "$home/logs/ui.log" || true
             exit 1
           fi
+          pkill -f "Hyper Stack.app/Contents/MacOS/hyper" || true
+
+      # What the window's Install button does, run with the signed program from the
+      # app (hardened runtime), then the command line tool copied out of the app.
+      - name: Install and serve a project with the signed app
+        run: |
+          hyper="/Applications/Hyper Stack.app/Contents/MacOS/hyper"
+          export HS="$RUNNER_TEMP/hs"
+          "$hyper" install --dir "$HS" --http-port 8080 --https-port 8443 --mysql-port 3307
+          mkdir -p "$HS/www/blog"
+          echo '<?php echo "PHP ", PHP_VERSION, "
+";' > "$HS/www/blog/index.php"
+          "$hyper" up --all
+          /usr/bin/curl -sS https://blog.test:8443/ | tee out.txt
+          grep -q "PHP 8.3" out.txt
+          "$hyper" self-install
+          "$HOME/Library/Application Support/HyperStack/app/hyper" status
+          "$hyper" down --all
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -99,7 +99,9 @@ function autostartSwitch(p) {
 // PHP version of a project. Changing it saves the version in the project's hyper.json
 // and restarts the project on it, which is how an old project is moved up one step at a time.
 function phpSelect(p) {
-  const versions = state.php_versions && state.php_versions.length ? state.php_versions : [p.php];
+  // A project may ask for a version this machine cannot run (7.4 on a Mac): still show it.
+  const known = state.php_versions || [];
+  const versions = known.includes(p.php) ? known : [p.php, ...known];
   const sel = h("select", { class: "phpsel", title: "PHP version of this project", disabled: busy, onchange: (ev) => {
     const version = ev.target.value;
     if (version === p.php) return;

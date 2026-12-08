@@ -460,7 +460,8 @@ void hs_set_selection(const char *json) {
         phpPop.enabled = [o[@"switchphp"] boolValue];
         siteAuto.state = [o[@"siteautoOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
         NSNumber *pi = o[@"phpIndex"];
-        if (pi && [pi integerValue] >= 0 && [pi integerValue] < phpPop.numberOfItems) [phpPop selectItemAtIndex:[pi integerValue]];
+        // -1 clears it: the project wants a version this Mac does not have (7.4).
+        if (pi && [pi integerValue] < phpPop.numberOfItems) [phpPop selectItemAtIndex:[pi integerValue]];
     });
 }
 

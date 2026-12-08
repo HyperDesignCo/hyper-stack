@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,7 +76,7 @@ func TestSetProjectPHPRefusesUnknownVersions(t *testing.T) {
 	dir := mkProject(t, a, "blog", "")
 	for _, v := range []string{"5.6", "7.3", "9.0", "latest", ""} {
 		err := a.SetProjectPHP(context.Background(), dir, v)
-		if err == nil || !strings.Contains(err.Error(), "7.4") {
+		if err == nil || !strings.Contains(err.Error(), "8.4") {
 			t.Errorf("version %q must be refused and the choices listed: %v", v, err)
 		}
 	}
@@ -114,7 +116,15 @@ func TestProjectPHPReportsWhereTheVersionCameFrom(t *testing.T) {
 	if info.Version != "7.4" || !strings.Contains(info.Source, "detected") {
 		t.Errorf("a Laravel 5.8 style project should be detected as 7.4: %+v", info)
 	}
-	if len(info.Available) != 6 || info.Available[0] != "7.4" {
-		t.Errorf("available versions: %v", info.Available)
+	// There is no PHP 7.4 for macOS, so it must not be offered there.
+	want := []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"}
+	if runtime.GOOS == "darwin" {
+		want = want[1:]
+	}
+	if !slices.Equal(info.Available, want) {
+		t.Errorf("available versions: %v, want %v", info.Available, want)
+	}
+	if st := a.State(context.Background()); !slices.Equal(st.PHPVersions, want) {
+		t.Errorf("versions the window offers: %v, want %v", st.PHPVersions, want)
 	}
 }

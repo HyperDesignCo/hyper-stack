@@ -77,7 +77,7 @@ func (a *App) State(ctx context.Context) State {
 		Sites:     []SiteInfo{},
 		LogFiles:  a.logFiles(),
 		Installed: a.requireInstalled() == nil, Configured: a.P.Configured,
-		DefaultDir: config.DefaultInstallDir(), LoginStart: a.LoginAutostart(), PHPVersions: project.SupportedPHP(),
+		DefaultDir: config.DefaultInstallDir(), LoginStart: a.LoginAutostart(), PHPVersions: a.availablePHP(),
 	}
 	if a.P.Configured {
 		st.WWW = a.P.WWW
