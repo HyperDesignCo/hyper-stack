@@ -92,6 +92,8 @@ jobs:
           /usr/bin/curl -sS https://blog.test:8443/ | tee out.txt
           grep -q "PHP 8.3" out.txt
           "$hyper" self-install
+          ls -l "$HOME/Library/Application Support/HyperStack/app/hyper"
+          codesign --verify --strict "$HOME/Library/Application Support/HyperStack/app/hyper"
           "$HOME/Library/Application Support/HyperStack/app/hyper" status
           "$hyper" down --all
 
