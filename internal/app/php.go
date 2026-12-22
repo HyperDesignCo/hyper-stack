@@ -20,6 +20,18 @@ type PHPInfo struct {
 	Available []string
 }
 
+// availablePHP lists the versions this machine can run, oldest first: there is
+// no PHP 7.4 for macOS, so a Mac must not offer it.
+func (a *App) availablePHP() []string {
+	out := []string{}
+	for _, v := range project.SupportedPHP() {
+		if a.RT.CheckPHP(v) == nil {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // ProjectPHP reports the PHP version of a project folder ("" means the current folder).
 func (a *App) ProjectPHP(arg string) (PHPInfo, error) {
 	dir, err := a.resolveProject(arg)
@@ -34,7 +46,7 @@ func (a *App) ProjectPHP(arg string) (PHPInfo, error) {
 	if auto {
 		src = "detected from composer.json and composer.lock"
 	}
-	return PHPInfo{Project: cfg.Name, Version: cfg.PHP, Source: src, Available: project.SupportedPHP()}, nil
+	return PHPInfo{Project: cfg.Name, Version: cfg.PHP, Source: src, Available: a.availablePHP()}, nil
 }
 
 // SetProjectPHP changes the PHP version a project runs on and, unless the project
@@ -43,7 +55,7 @@ func (a *App) ProjectPHP(arg string) (PHPInfo, error) {
 // other setting in that file is kept.
 func (a *App) SetProjectPHP(ctx context.Context, arg, version string) error {
 	if !project.IsSupportedPHP(version) {
-		return fmt.Errorf("PHP %s is not available. Choose one of: %s", version, strings.Join(project.SupportedPHP(), ", "))
+		return fmt.Errorf("PHP %s is not available. Choose one of: %s", version, strings.Join(a.availablePHP(), ", "))
 	}
 	if err := a.RT.CheckPHP(version); err != nil {
 		return err

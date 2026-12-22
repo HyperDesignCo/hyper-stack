@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 
 	"github.com/spf13/cobra"
 
@@ -216,5 +217,9 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 		Use: "_elevated", Hidden: true, Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error { return elevate.Do(args[0], args[1:]) },
 	})
+	exe, _ := os.Executable()
+	if args := bundleArgs(runtime.GOOS, exe, os.Args[1:]); args != nil {
+		root.SetArgs(args)
+	}
 	return root.Execute()
 }

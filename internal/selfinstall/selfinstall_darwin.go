@@ -64,7 +64,13 @@ func Install(dir string, opts Options) (Result, error) {
 	dst := filepath.Join(dir, "hyper")
 	res.ExePath = dst
 	if !samePath(src, dst) {
-		if err := copyExe(src, dst); err != nil {
+		place := copyExe
+		if inAppBundle(src) {
+			// The program in Hyper Stack.app is signed as part of the bundle: a copy
+			// outside it fails the signature check and macOS kills it. Link to it.
+			place = linkExe
+		}
+		if err := place(src, dst); err != nil {
 			return res, err
 		}
 		res.Copied = true
@@ -126,6 +132,18 @@ func Remove(dir string) error {
 }
 
 func samePath(a, b string) bool { return strings.EqualFold(filepath.Clean(a), filepath.Clean(b)) }
+
+func inAppBundle(exe string) bool { return strings.Contains(exe, ".app/Contents/MacOS/") }
+
+// linkExe replaces dst with a symbolic link to src.
+func linkExe(src, dst string) error {
+	tmp := dst + ".new"
+	_ = os.Remove(tmp)
+	if err := os.Symlink(src, tmp); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
 
 // copyExe replaces dst with src. A running executable can be renamed over on macOS.
 func copyExe(src, dst string) error {

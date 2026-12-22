@@ -88,6 +88,11 @@ static BOOL quitting;
     act(@"quit", @"");
     return NSTerminateCancel;
 }
+// Opening Hyper Stack.app again (Finder, Launchpad) shows the window.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)s hasVisibleWindows:(BOOL)visible {
+    hs_show();
+    return NO;
+}
 @end
 
 // ---------------------------------------------------------------- building blocks
@@ -403,6 +408,9 @@ static void fillPopup(NSPopUpButton *p, NSArray<NSString *> *items, NSArray<NSSt
     *shown = items;
 }
 
+// An empty list arrives from Go as null (NSNull here), which cannot be iterated.
+static NSArray *list(id v) { return [v isKindOfClass:[NSArray class]] ? v : @[]; }
+
 void hs_update(const char *json) {
     NSData *d = [S(json) dataUsingEncoding:NSUTF8StringEncoding];
     later(^{
@@ -415,16 +423,16 @@ void hs_update(const char *json) {
         buttons[@"stopall"].enabled = all;
         loginCheck.state = [o[@"loginOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
         settingsText.string = o[@"settings"] ?: @"";
-        fillPopup(phpPop, o[@"php"] ?: @[], &shownPHP);
-        NSArray *logs = o[@"logs"] ?: @[];
+        fillPopup(phpPop, list(o[@"php"]), &shownPHP);
+        NSArray *logs = list(o[@"logs"]);
         BOOL first = shownLogs == nil || shownLogs.count == 0;
         fillPopup(logPop, logs, &shownLogs);
         if (first && logs.count > 0) act(@"logfile", logs[0]);
 
         NSMutableArray *names = [NSMutableArray array], *rows = [NSMutableArray array];
-        for (NSDictionary *s in o[@"sites"] ?: @[]) {
+        for (NSDictionary *s in list(o[@"sites"])) {
             [names addObject:s[@"name"] ?: @""];
-            [rows addObject:s[@"cells"] ?: @[]];
+            [rows addObject:list(s[@"cells"])];
         }
         siteNames = names;
         siteData.rows = rows;
@@ -435,7 +443,7 @@ void hs_update(const char *json) {
         if (idx >= 0) {
             [siteTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)idx] byExtendingSelection:NO];
         }
-        svcData.rows = o[@"services"] ?: @[];
+        svcData.rows = list(o[@"services"]);
         [svcTable reloadData];
     });
 }
@@ -452,7 +460,8 @@ void hs_set_selection(const char *json) {
         phpPop.enabled = [o[@"switchphp"] boolValue];
         siteAuto.state = [o[@"siteautoOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
         NSNumber *pi = o[@"phpIndex"];
-        if (pi && [pi integerValue] >= 0 && [pi integerValue] < phpPop.numberOfItems) [phpPop selectItemAtIndex:[pi integerValue]];
+        // -1 clears it: the project wants a version this Mac does not have (7.4).
+        if (pi && [pi integerValue] < phpPop.numberOfItems) [phpPop selectItemAtIndex:[pi integerValue]];
     });
 }
 

@@ -9,30 +9,13 @@ permissions:
   contents: write
 
 jobs:
-  # The native macOS window is AppKit code, so the Mac programs are built on a Mac.
+  # The native macOS window is AppKit code, so the Mac programs are built (and
+  # signed and notarized) on a Mac.
   mac:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Build both processors
-        run: |
-          commit=$(git rev-parse --short HEAD)
-          date=$(date -u +%Y-%m-%d)
-          pkg=github.com/hyperdesign/hyper-stack/internal/cli
-          mkdir macbin
-          for arch in arm64 amd64; do
-            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath               -ldflags "-s -w -X $pkg.Version=${{ github.ref_name }} -X $pkg.Commit=$commit -X $pkg.Date=$date"               -o macbin/hyper-darwin-$arch ./cmd/hyper
-          done
-          file macbin/*
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macbin
-          path: macbin/
+    uses: ./.github/workflows/mac.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
 
   release:
     needs: mac
@@ -66,6 +49,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${{ github.ref_name }}" `
-            dist/hyper-windows-amd64.zip dist/hyper-darwin-arm64 dist/hyper-darwin-amd64 `
+            dist/hyper-windows-amd64.zip dist/hyper-darwin-arm64 dist/hyper-darwin-amd64 dist/HyperStack-mac.dmg `
             dist/checksums.txt dist/install.ps1 dist/install.sh `
             --title "Hyper Stack ${{ github.ref_name }}" --generate-notes
