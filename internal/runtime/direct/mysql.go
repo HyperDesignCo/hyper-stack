@@ -146,6 +146,22 @@ func (r *Runtime) BackupDatabase(ctx context.Context, db, file string) error {
 	return nil
 }
 
+// DumpDatabase writes a dump of db to w with mysqldump (for snapshots).
+func (r *Runtime) DumpDatabase(ctx context.Context, db string, w io.Writer) error {
+	cmd := exec.CommandContext(ctx, r.mysqlBin("mysqldump"),
+		"--defaults-file="+r.myCnf(), "-uroot", "--single-transaction", "--routines", "--triggers", "--events",
+		"--no-tablespaces", "--add-drop-table", "--default-character-set=utf8mb4", db)
+	if pw := secrets.RootPassword(); pw != "" {
+		cmd.Env = append(os.Environ(), "MYSQL_PWD="+pw)
+	}
+	var errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = w, &errOut
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("mysqldump failed: %w: %s", err, tail(errOut.String(), 400))
+	}
+	return nil
+}
+
 // ResetDatabase drops and recreates a database, leaving it empty.
 func (r *Runtime) ResetDatabase(ctx context.Context, db string) error {
 	pw := secrets.RootPassword()

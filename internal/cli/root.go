@@ -159,6 +159,45 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 	})
 	root.AddCommand(dbImport)
 	root.AddCommand(&cobra.Command{
+		Use:   "db:snapshot [label]",
+		Short: "Save a copy of the project's database (to restore later with db:restore)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: run(func(ctx context.Context, a *app.App, args []string) error {
+			db, err := a.ProjectDB(cwd())
+			if err != nil {
+				return err
+			}
+			_, err = a.TakeSnapshot(ctx, db, strings.Join(args, " "))
+			return err
+		}),
+	})
+	snaps := &cobra.Command{Use: "db:snapshots", Short: "List the saved copies of the project's database", Args: cobra.NoArgs}
+	snaps.Flags().String("delete", "", "delete the snapshot with this name")
+	snaps.RunE = run(func(ctx context.Context, a *app.App, _ []string) error {
+		db, err := a.ProjectDB(cwd())
+		if err != nil {
+			return err
+		}
+		if name, _ := snaps.Flags().GetString("delete"); name != "" {
+			return a.DeleteSnapshot(db, name)
+		}
+		a.PrintSnapshots(db)
+		return nil
+	})
+	root.AddCommand(snaps)
+	root.AddCommand(&cobra.Command{
+		Use:   "db:restore <snapshot>",
+		Short: "Replace the project's database with a saved copy (the current contents are saved first)",
+		Args:  cobra.ExactArgs(1),
+		RunE: run(func(ctx context.Context, a *app.App, args []string) error {
+			db, err := a.ProjectDB(cwd())
+			if err != nil {
+				return err
+			}
+			return a.RestoreSnapshot(ctx, db, args[0])
+		}),
+	})
+	root.AddCommand(&cobra.Command{
 		Use:   "config set <http_port|https_port|mysql_port|redis_port|mail_smtp_port|mail_ui_port> <port>",
 		Short: "Change a port (for machines where 80/443/3306 are taken)",
 		Args: cobra.ExactArgs(3),
