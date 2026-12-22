@@ -35,3 +35,18 @@ func TestRenderRejectsEmptyField(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestAliasesAreServedOverHTTPS(t *testing.T) {
+	s := site()
+	s.Aliases = []string{"bold-words-here.trycloudflare.com"}
+	out, err := Render(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "server_name bazooka.test bold-words-here.trycloudflare.com;") {
+		t.Fatalf("the HTTPS server must answer to the alias:\n%s", out)
+	}
+	if strings.Count(out, "trycloudflare") != 1 {
+		t.Fatal("only the HTTPS server gets the alias")
+	}
+}

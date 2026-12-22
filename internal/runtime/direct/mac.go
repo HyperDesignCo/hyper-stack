@@ -179,7 +179,7 @@ func (r *Runtime) renderCaddySite(site rt.Site) (string, error) {
 		web = filepath.Join(site.Root, "public")
 	}
 	return caddy.Render(caddy.Site{
-		Domain: site.Domain, WebRoot: web, FPMAddr: fmt.Sprintf("127.0.0.1:%d", r.FPMPort(site.PHP, 0)),
+		Domain: site.Domain, Aliases: site.Aliases, WebRoot: web, FPMAddr: fmt.Sprintf("127.0.0.1:%d", r.FPMPort(site.PHP, 0)),
 		CertFile: site.CertPEM, KeyFile: site.KeyPEM, LogDir: r.P.Logs,
 		HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort,
 	})

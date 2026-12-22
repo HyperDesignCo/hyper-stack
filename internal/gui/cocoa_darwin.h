@@ -17,6 +17,9 @@ void hs_set_text(int which, const char *text); // 0 health, 1 log file
 int hs_alert(const char *title, const char *msg, int warn, const char *b1, const char *b2, const char *b3);
 char *hs_open_file(const char *title);   // malloc'd path or NULL
 char *hs_open_folder(const char *title); // malloc'd path or NULL
+// hs_snapshot_dialog lists snapshots (items: a JSON array of strings). Returns
+// 0 save a new one (*outLabel is its label), 1 restore or 2 delete *outIndex, -1 close.
+int hs_snapshot_dialog(const char *title, const char *msg, const char *items, char **outLabel, int *outIndex);
 int hs_install_dialog(const char *dir, int dirEditable, int httpPort, int httpsPort, int mysqlPort,
                       char **outDir, int *outPorts);
 

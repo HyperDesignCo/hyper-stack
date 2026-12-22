@@ -41,6 +41,7 @@ func Auto(dir string) (*Config, error) {
 	c := &Config{
 		Name: name, Domain: name + ".test", PHP: DetectPHP(abs),
 		Database: Database{Engine: "mysql", Name: DBName(name)},
+		Services: DetectServices(abs),
 	}
 	if err := c.Validate(); err != nil {
 		return nil, err

@@ -10,9 +10,10 @@ import (
 // Site is one project served by Caddy.
 type Site struct {
 	Domain    string
-	Root      string // project root, used when WebRoot is empty
-	WebRoot   string // the folder to serve (public/, or the project folder)
-	FPMAddr   string // host:port of the PHP-FPM pool
+	Aliases   []string // more names for the same site (the public address while it is shared)
+	Root      string   // project root, used when WebRoot is empty
+	WebRoot   string   // the folder to serve (public/, or the project folder)
+	FPMAddr   string   // host:port of the PHP-FPM pool
 	CertFile  string
 	KeyFile   string
 	LogDir    string
@@ -23,7 +24,7 @@ type Site struct {
 // The hidden-file rule uses two matchers because Go's regular expressions have
 // no look-ahead (which is what "dotfiles except .well-known" would need).
 const siteTmpl = `# Managed by Hyper Stack. Do not edit.
-https://{{.Domain}}:{{.HTTPSPort}} {
+https://{{.Domain}}:{{.HTTPSPort}}{{range .Aliases}}, https://{{.}}:{{$.HTTPSPort}}{{end}} {
     tls "{{.CertFile}}" "{{.KeyFile}}"
     root * "{{.WebRoot}}"
     encode gzip

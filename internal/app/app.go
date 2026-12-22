@@ -278,6 +278,8 @@ type Site struct {
 	SetupDone bool     `json:"setup_done"`
 	Auto      bool     `json:"auto,omitempty"` // configured from the folder, no hyper.json
 	WebRoot   string   `json:"web_root,omitempty"`
+	Services  []string `json:"services,omitempty"`   // redis, mailpit
+	ShareHost string   `json:"share_host,omitempty"` // public tunnel address while shared
 }
 
 func (a *App) siteFile(name string) string { return filepath.Join(a.P.Sites, name+".json") }
@@ -333,9 +335,6 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	} else {
 		a.say("Starting %s (%s, PHP %s)", cfg.Name, cfg.Domain, cfg.PHP)
 	}
-	for _, s := range cfg.Services {
-		a.say("  ! service %q is not supported yet and was skipped", s)
-	}
 	a.RT.Log = a.logf
 
 	if err := a.checkPorts(); err != nil {
@@ -356,6 +355,11 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	if created {
 		a.say("  created database %s", cfg.Database.Name)
 	}
+	for _, svc := range cfg.Services {
+		if err := a.startExtra(ctx, rt.Service(svc)); err != nil {
+			return err
+		}
+	}
 
 	caDir := filepath.Join(a.P.Certs, "ca")
 	cert, key, err := certs.EnsureLeaf(caDir, filepath.Join(a.P.Certs, "sites"), cfg.Domain)
@@ -365,7 +369,8 @@ func (a *App) Up(ctx context.Context, dir string) error {
 
 	prev, _ := a.loadSite(cfg.Name)
 	site := Site{Name: cfg.Name, Domain: cfg.Domain, Root: root, PHP: cfg.PHP, Database: cfg.Database.Name,
-		Workers: cfg.Workers, SetupDone: prev.SetupDone, Auto: auto, WebRoot: webRoot}
+		Workers: cfg.Workers, SetupDone: prev.SetupDone, Auto: auto, WebRoot: webRoot, Services: cfg.Services,
+		ShareHost: prev.ShareHost}
 	if err := a.saveSite(site); err != nil {
 		return err
 	}
@@ -377,7 +382,7 @@ func (a *App) Up(ctx context.Context, dir string) error {
 		return err
 	}
 	a.say("  starting the web server")
-	if err := a.RT.RegisterSite(ctx, rt.Site{Name: cfg.Name, Domain: cfg.Domain, Root: root, WebRoot: webRoot, PHP: cfg.PHP, CertPEM: cert, KeyPEM: key}); err != nil {
+	if err := a.RT.RegisterSite(ctx, rt.Site{Name: cfg.Name, Domain: cfg.Domain, Aliases: a.aliases(site), Root: root, WebRoot: webRoot, PHP: cfg.PHP, CertPEM: cert, KeyPEM: key}); err != nil {
 		return err
 	}
 	if err := a.RT.StartService(ctx, direct.PHPService(cfg.PHP)); err != nil {
@@ -393,10 +398,14 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	pw := secrets.RootPassword()
 	// Plain PHP/WordPress-style folders have no Laravel .env to manage.
 	if project.IsLaravelLike(root) || (!auto && hasEnvFile(root)) {
-		err = envfile.UpdateFile(root, map[string]string{
+		values := map[string]string{
 			"APP_URL": a.S.SiteURL(cfg.Domain), "DB_CONNECTION": "mysql", "DB_HOST": "127.0.0.1",
 			"DB_PORT": fmt.Sprint(a.S.MySQLPort), "DB_DATABASE": cfg.Database.Name, "DB_USERNAME": "root", "DB_PASSWORD": pw,
-		})
+		}
+		for k, v := range project.ServiceEnv(cfg.Services, envfile.Read(root), a.S.RedisPort, a.S.MailSMTP) {
+			values[k] = v
+		}
+		err = envfile.UpdateFile(root, values)
 		if err != nil {
 			return err
 		}
@@ -544,6 +553,7 @@ func (a *App) Down(ctx context.Context, dir string, all bool) error {
 				_ = process.Stop(a.workerSpec(s, i, w))
 			}
 		}
+		a.stopAllShares()
 		if err := a.RT.StopService(ctx, rt.Nginx); err != nil {
 			return err
 		}
@@ -557,6 +567,11 @@ func (a *App) Down(ctx context.Context, dir string, all bool) error {
 		}
 		if err := a.RT.StopMySQL(ctx); err != nil {
 			return err
+		}
+		for _, svc := range extraServices {
+			if err := a.RT.StopService(ctx, svc); err != nil {
+				return err
+			}
 		}
 		a.say("Stopped nginx, PHP and MySQL")
 	}
@@ -576,6 +591,7 @@ func (a *App) Status(ctx context.Context) error {
 			svcs = append(svcs, direct.PHPService(e.Name()))
 		}
 	}
+	svcs = append(svcs, a.installedExtras()...)
 	for _, s := range svcs {
 		st, err := a.RT.ServiceStatus(ctx, s)
 		if err != nil {
@@ -651,8 +667,14 @@ func (a *App) SetConfig(key, value string) error {
 		a.S.HTTPSPort = n
 	case "mysql_port":
 		a.S.MySQLPort = n
+	case "redis_port":
+		a.S.RedisPort = n
+	case "mail_smtp_port":
+		a.S.MailSMTP = n
+	case "mail_ui_port":
+		a.S.MailUI = n
 	default:
-		return fmt.Errorf("unknown setting %q (use http_port, https_port or mysql_port)", key)
+		return fmt.Errorf("unknown setting %q (use http_port, https_port, mysql_port, redis_port, mail_smtp_port or mail_ui_port)", key)
 	}
 	if err := a.P.SaveSettings(a.S); err != nil {
 		return err
@@ -758,7 +780,12 @@ func purgeDataDir(root string, say func(string, ...any)) error {
 // ownsProcess reports whether a listener is one of our own binaries (Windows
 // mysqld and php-cgi run as a launcher plus a child, so pids alone are not enough).
 func (a *App) ownsProcess(o doctor.Owner) bool {
-	return o.Path != "" && strings.HasPrefix(strings.ToLower(o.Path), strings.ToLower(a.P.Root))
+	if o.Path == "" {
+		return false
+	}
+	// Clean both: HYPER_HOME may be written with forward slashes (E:/Hyper Stack).
+	root := strings.ToLower(filepath.Clean(a.P.Root)) + string(filepath.Separator)
+	return strings.HasPrefix(strings.ToLower(filepath.Clean(o.Path)), root)
 }
 
 func (a *App) hostsBackup() string { return filepath.Join(a.P.Root, "hosts.hyper-backup") }

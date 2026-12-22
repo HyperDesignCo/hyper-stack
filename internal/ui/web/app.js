@@ -65,6 +65,7 @@ function renderSummary() {
   $("#btn-add").disabled = busy || !s.installed;
   $("#btn-startall").disabled = busy || !s.installed || s.sites.length === 0;
   $("#btn-www").disabled = !s.installed;
+  $("#btn-mail").disabled = busy || !s.installed;
   $("#www-path").textContent = s.www ? "Projects folder: " + s.www : "";
 }
 
@@ -134,8 +135,13 @@ function projectCard(p) {
     h("div", { class: "name" }, p.name,
       pill(p.online ? "Online" : "Offline", p.online ? "ok" : ""),
       workersDown && pill("Workers down", "warn"),
-      !p.root_exists && pill("Folder missing", "bad")),
+      !p.root_exists && pill("Folder missing", "bad"),
+      p.share_url && pill("Shared", "warn")),
     h("a", { class: "url", href: p.url, target: "_blank", rel: "noopener" }, p.url),
+    p.share_url && h("div", { class: "share" },
+      h("span", { class: "muted" }, "Public: "),
+      h("a", { href: p.share_url, target: "_blank", rel: "noopener" }, p.share_url),
+      h("button", { class: "btn small", onclick: () => copy(p.share_url) }, "Copy")),
     h("div", { class: "meta" },
       phpSelect(p),
       h("span", { class: "tag" }, "DB " + p.database),
@@ -150,6 +156,10 @@ function projectCard(p) {
       h("button", { class: "btn", disabled: !p.online, onclick: () => window.open(p.url, "_blank", "noopener") }, "Open site"),
       h("button", { class: "btn", disabled: busy, onclick: () => start("/api/db-open", { name: p.name }) }, "Database"),
       h("button", { class: "btn", disabled: busy, onclick: () => importDump(p) }, "Import SQL"),
+      h("button", { class: "btn", disabled: busy, onclick: () => snapshots(p) }, "Snapshots"),
+      p.share_url
+        ? h("button", { class: "btn", disabled: busy, onclick: () => start("/api/share", { name: p.name, stop: true }) }, "Stop sharing")
+        : h("button", { class: "btn", disabled: busy || !p.online, onclick: () => shareProject(p) }, "Share"),
       h("button", { class: "btn", onclick: () => showLogsFor(p) }, "Logs"),
       h("button", { class: "btn danger", disabled: busy, onclick: () => removeProject(p) }, "Remove")));
 }
@@ -399,6 +409,49 @@ async function importDump(p) {
   }
 }
 
+function copy(text) {
+  navigator.clipboard.writeText(text).then(() => toast("Copied: " + text), () => toast(text));
+}
+
+function shareProject(p) {
+  modal("Share " + p.name + " on the internet?", [
+    h("p", {}, "Hyper Stack asks Cloudflare for a temporary public address (https://<words>.trycloudflare.com). " +
+      "Anyone with that address can open " + p.domain + " until you stop sharing or stop the project."),
+    h("p", { class: "muted" }, "No account is needed. The first time downloads cloudflared (about 40 MB)."),
+  ], "Share", () => start("/api/share", { name: p.name }));
+}
+
+// Snapshots: saved copies of a project's database, restored in one step.
+async function snapshots(p) {
+  let list = [];
+  try { list = await api("/api/snapshots?name=" + encodeURIComponent(p.name)); } catch (e) { toast(e.message); return; }
+  const label = h("input", { type: "text", placeholder: "Label (optional), for example before migration", style: "flex:1;min-width:0" });
+  const size = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  const rows = list.length === 0
+    ? h("p", { class: "muted" }, "No snapshots yet.")
+    : h("table", { class: "snaps" }, h("tbody", {}, list.map((s) => h("tr", {},
+      h("td", {}, new Date(s.created).toLocaleString()),
+      h("td", {}, s.label || ""),
+      h("td", { class: "mono" }, size(s.size)),
+      h("td", {},
+        h("button", { class: "btn small", disabled: busy, onclick: () => restoreSnapshot(p, s) }, "Restore"),
+        h("button", { class: "btn small danger", onclick: async () => {
+          try { await api("/api/snapshot", { name: p.name, delete: s.name }); toast("Deleted"); snapshots(p); } catch (e) { toast(e.message); }
+        } }, "Delete"))))));
+  modal("Snapshots of " + p.database, [
+    h("p", {}, "A snapshot is a saved copy of the database. Take one before a migration or an import, and go back to it in one click."),
+    h("div", { class: "row" }, label),
+    rows,
+  ], "Save a snapshot now", () => start("/api/snapshot", { name: p.name, label: label.value.trim() }));
+}
+
+function restoreSnapshot(p, s) {
+  modal("Restore " + p.database + "?", [
+    h("p", {}, "The database is replaced with the copy from " + new Date(s.created).toLocaleString() + (s.label ? " (" + s.label + ")" : "") + "."),
+    h("p", { class: "muted" }, "What is in it now is saved as a \"before-restore\" snapshot first, so you can go back."),
+  ], "Restore", () => start("/api/snapshot", { name: p.name, restore: s.name }));
+}
+
 function removeProject(p) {
   modal("Remove " + p.name + "?", [
     h("p", {}, "It is stopped and removed from this list. Its folder and database are not deleted."),
@@ -436,6 +489,7 @@ $("#login-autostart").onchange = async (ev) => {
 };
 $("#btn-www").onclick = async () => { try { await api("/api/open-www", {}); } catch (e) { toast(e.message); } };
 $("#btn-startall").onclick = () => start("/api/up-all", {});
+$("#btn-mail").onclick = () => start("/api/mail", {});
 $("#btn-stopall").onclick = () => modal("Stop all services?", [
   h("p", {}, "nginx, PHP and MySQL stop, so every project goes offline. Your files and databases are kept."),
 ], "Stop all", () => start("/api/stop-all", {}));
