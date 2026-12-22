@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/elevate"
+	"github.com/hyperdesign/hyper-stack/internal/runtime/direct"
 	"github.com/hyperdesign/hyper-stack/internal/ui"
 )
 
@@ -29,6 +31,7 @@ func Execute() error {
 	// cobra refuses to run when started from Explorer ("This is a command line tool").
 	// The Start menu entry starts us from Explorer on purpose, to open the window.
 	cobra.MousetrapHelpText = ""
+	direct.ReleaseTag = releaseTag(Version)
 	root := &cobra.Command{
 		Use:           "hyper",
 		Short:         "Hyper Stack: local Laravel environments for Hyper Design",
@@ -156,7 +159,8 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 	})
 	root.AddCommand(dbImport)
 	root.AddCommand(&cobra.Command{
-		Use: "config set <http_port|https_port|mysql_port> <port>", Short: "Change a port (for machines where 80/443/3306 are taken)",
+		Use:   "config set <http_port|https_port|mysql_port|redis_port|mail_smtp_port|mail_ui_port> <port>",
+		Short: "Change a port (for machines where 80/443/3306 are taken)",
 		Args: cobra.ExactArgs(3),
 		RunE: run(func(ctx context.Context, a *app.App, args []string) error {
 			if args[0] != "set" {
@@ -164,6 +168,31 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 			}
 			return a.SetConfig(args[1], args[2])
 		}),
+	})
+	share := &cobra.Command{
+		Use:   "share",
+		Short: "Put this project on a public https address (Cloudflare quick tunnel) to show it to someone",
+		Long: `Gives the running project in this folder a temporary public address like
+https://<words>.trycloudflare.com. Anyone with the address can open the site
+until you stop sharing (hyper share --stop) or stop the project. No account is needed.`,
+		Args: cobra.NoArgs,
+	}
+	share.Flags().Bool("stop", false, "stop sharing")
+	share.RunE = run(func(ctx context.Context, a *app.App, _ []string) error {
+		name, err := a.ProjectName(cwd())
+		if err != nil {
+			return err
+		}
+		if stop, _ := share.Flags().GetBool("stop"); stop {
+			return a.StopShare(ctx, name)
+		}
+		_, err = a.Share(ctx, name)
+		return err
+	})
+	root.AddCommand(share)
+	root.AddCommand(&cobra.Command{
+		Use: "mail", Short: "Open the mail inbox (Mailpit): every email your projects send lands here", Args: cobra.NoArgs,
+		RunE: run(func(ctx context.Context, a *app.App, _ []string) error { return a.MailInbox(ctx) }),
 	})
 	un := &cobra.Command{Use: "uninstall", Short: "Remove certificate trust and hosts changes (--purge also deletes all data)", Args: cobra.NoArgs}
 	un.Flags().Bool("purge", false, "also delete the data directory and the stored MySQL password")
@@ -222,4 +251,13 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 		root.SetArgs(args)
 	}
 	return root.Execute()
+}
+
+// releaseTag is the release a version was built from ("0.9.0" -> "v0.9.0"), or
+// "" for a development build.
+func releaseTag(v string) string {
+	if v == "" || strings.Contains(v, "dev") {
+		return ""
+	}
+	return "v" + strings.TrimPrefix(v, "v")
 }

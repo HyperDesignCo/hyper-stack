@@ -5,7 +5,8 @@
 #   scripts/mac-app.sh <version> <folder with hyper-darwin-arm64 and -amd64>
 #
 # The DMG is written into that folder, and the two bare programs are signed in
-# place (install.sh downloads those). Without the signing variables everything is
+# place (install.sh downloads those). A redis-server in the folder (from
+# scripts/mac-redis.sh) is signed too and packed as redis-darwin.tar.gz. Without the signing variables everything is
 # only ad-hoc signed, so the packaging can still be tried:
 #   MACOS_CERT_P12 (base64), MACOS_CERT_PASSWORD,
 #   APPLE_API_KEY (.p8 text), APPLE_API_KEY_ID, APPLE_API_ISSUER_ID
@@ -91,6 +92,7 @@ notarize() {
 }
 
 for arch in arm64 amd64; do sign --identifier com.hyper-design.hyperstack.cli "$dir/hyper-darwin-$arch"; done
+if [ -f "$dir/redis-server" ]; then sign --identifier com.hyper-design.hyperstack.redis "$dir/redis-server"; fi
 sign "$app"
 codesign --verify --strict --verbose=2 "$app"
 
@@ -106,11 +108,16 @@ if [ "$identity" != "-" ]; then
   xcrun stapler staple "$dmg"
   mkdir "$work/cli"
   cp "$dir/hyper-darwin-arm64" "$dir/hyper-darwin-amd64" "$work/cli/"
+  if [ -f "$dir/redis-server" ]; then cp "$dir/redis-server" "$work/cli/"; fi
   ditto -c -k "$work/cli" "$work/cli.zip"
   notarize "$work/cli.zip"
   xcrun stapler validate "$dmg"
   spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
 else
   echo "No signing certificate: the DMG is NOT signed or notarized."
+fi
+if [ -f "$dir/redis-server" ]; then
+  tar -czf "$dir/redis-darwin.tar.gz" -C "$dir" redis-server
+  rm "$dir/redis-server"
 fi
 ls -l "$dir"

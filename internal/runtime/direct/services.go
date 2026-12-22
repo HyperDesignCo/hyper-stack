@@ -128,6 +128,8 @@ func (r *Runtime) StartService(ctx context.Context, svc rt.Service) error {
 			return err
 		}
 		return waitPort(ctx, r.S.MySQLPort, 60*time.Second, "MySQL")
+	case rt.Mailpit, rt.Redis:
+		return r.startExtra(ctx, svc)
 	}
 	return fmt.Errorf("service %q is not supported yet", svc)
 }
@@ -162,6 +164,9 @@ func (r *Runtime) StopService(ctx context.Context, svc rt.Service) error {
 		return process.Stop(r.webSpec())
 	case rt.MySQL:
 		return process.Stop(r.mysqlSpec())
+	case rt.Mailpit, rt.Redis:
+		s, _, _ := r.extraSpec(svc)
+		return process.Stop(s)
 	}
 	return fmt.Errorf("service %q is not supported yet", svc)
 }
@@ -179,6 +184,9 @@ func (r *Runtime) ServiceStatus(ctx context.Context, svc rt.Service) (rt.Status,
 	case rt.MySQL:
 		s := r.mysqlSpec()
 		return rt.Status{Running: process.Running(s), PID: process.PID(s), Port: r.S.MySQLPort}, nil
+	case rt.Mailpit, rt.Redis:
+		s, port, _ := r.extraSpec(svc)
+		return rt.Status{Running: process.Running(s), PID: process.PID(s), Port: port}, nil
 	}
 	return rt.Status{}, fmt.Errorf("service %q is not supported yet", svc)
 }
@@ -200,7 +208,7 @@ func (r *Runtime) renderSite(site rt.Site) (string, error) {
 		return r.renderCaddySite(site)
 	}
 	return nginx.Render(nginx.Site{
-		Domain: site.Domain, Root: filepath.ToSlash(site.Root), WebRoot: filepath.ToSlash(site.WebRoot),
+		Domain: site.Domain, Aliases: site.Aliases, Root: filepath.ToSlash(site.Root), WebRoot: filepath.ToSlash(site.WebRoot),
 		FPMAddr: UpstreamName(site.PHP), CertFile: filepath.ToSlash(site.CertPEM), KeyFile: filepath.ToSlash(site.KeyPEM),
 		LogDir: filepath.ToSlash(r.P.Logs), HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort,
 	})

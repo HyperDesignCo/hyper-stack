@@ -38,6 +38,7 @@ type PHPInstall struct {
 type Site struct {
 	Name    string
 	Domain  string
+	Aliases []string // more host names served by the same site
 	Root    string
 	WebRoot string // optional; defaults to Root/public
 	PHP     string

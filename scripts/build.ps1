@@ -53,6 +53,10 @@ if ($MacDir -and (Test-Path (Join-Path $MacDir 'HyperStack-mac.dmg'))) {
     Copy-Item (Join-Path $MacDir 'HyperStack-mac.dmg') "$dist\HyperStack-mac.dmg"
     $assets += 'HyperStack-mac.dmg'
 }
+if ($MacDir -and (Test-Path (Join-Path $MacDir 'redis-darwin.tar.gz'))) {
+    Copy-Item (Join-Path $MacDir 'redis-darwin.tar.gz') "$dist\redis-darwin.tar.gz"
+    $assets += 'redis-darwin.tar.gz'
+}
 Copy-Item "$root\scripts\install.ps1" "$dist\install.ps1"
 Copy-Item "$root\scripts\install.sh" "$dist\install.sh"
 

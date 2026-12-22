@@ -11,9 +11,10 @@ import (
 // (nginx accepts them on Windows too).
 type Site struct {
 	Domain   string
-	Root     string // project root; the web root is Root/public unless WebRoot is set
-	WebRoot  string // optional override (e.g. phpMyAdmin has no public/ folder)
-	FPMAddr  string // upstream name or host:port
+	Aliases  []string // more names for the same site (the public address while it is shared)
+	Root     string   // project root; the web root is Root/public unless WebRoot is set
+	WebRoot  string   // optional override (e.g. phpMyAdmin has no public/ folder)
+	FPMAddr  string   // upstream name or host:port
 	CertFile string
 	KeyFile  string
 	LogDir   string
@@ -32,7 +33,7 @@ server {
 server {
     listen {{.HTTPSPort}} ssl;
     http2 on;
-    server_name {{.Domain}};
+    server_name {{.Domain}}{{range .Aliases}} {{.}}{{end}};
     root "{{.WebRoot}}";
     index index.php index.html;
 

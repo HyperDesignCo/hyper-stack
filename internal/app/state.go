@@ -47,6 +47,7 @@ type SiteInfo struct {
 	Discovered bool         `json:"discovered"` // a www folder that was never started
 	Auto       bool         `json:"auto"`       // configured from the folder (no hyper.json)
 	Error      string       `json:"error,omitempty"`
+	ShareURL   string       `json:"share_url,omitempty"` // public address while shared
 }
 
 // State is everything the dashboard shows.
@@ -63,6 +64,7 @@ type State struct {
 	Services    []ServiceInfo   `json:"services"`
 	Sites       []SiteInfo      `json:"sites"`
 	PMAURL      string          `json:"phpmyadmin_url"`
+	MailURL     string          `json:"mail_url"`
 	AnyRunning  bool            `json:"any_running"`
 	LogFiles    []string        `json:"log_files"`
 	HyperVerStr string          `json:"version,omitempty"`
@@ -73,6 +75,7 @@ func (a *App) State(ctx context.Context) State {
 	st := State{
 		DataDir: a.P.Root, Settings: a.S, HostsWrite: elevate.HostsWritable(),
 		PMAURL:    a.S.SiteURL(pmaDomain),
+		MailURL:   a.S.MailURL(),
 		Services:  []ServiceInfo{},
 		Sites:     []SiteInfo{},
 		LogFiles:  a.logFiles(),
@@ -89,6 +92,7 @@ func (a *App) State(ctx context.Context) State {
 			svcs = append(svcs, direct.PHPService(e.Name()))
 		}
 	}
+	svcs = append(svcs, a.installedExtras()...)
 	nginxUp := false
 	for _, s := range svcs {
 		if info, err := a.RT.ServiceStatus(ctx, s); err == nil {
@@ -112,6 +116,9 @@ func (a *App) State(ctx context.Context) State {
 		_, err := os.Stat(s.Root)
 		si.RootExists = err == nil
 		si.Online = nginxUp && a.RT.SiteRegistered(s.Name)
+		if a.sharing(s) {
+			si.ShareURL = "https://" + s.ShareHost
+		}
 		for i, w := range s.Workers {
 			si.Workers = append(si.Workers, WorkerInfo{Command: w, Running: process.Running(process.Spec{Name: workerName(s.Name, i), RunDir: a.P.Run})})
 		}
@@ -216,6 +223,15 @@ func (a *App) StopSite(ctx context.Context, name string) error {
 	}
 	for i, w := range s.Workers {
 		if err := process.Stop(a.workerSpec(s, i, w)); err != nil {
+			return err
+		}
+	}
+	if err := process.Stop(a.shareSpec(s)); err != nil {
+		return err
+	}
+	if s.ShareHost != "" {
+		s.ShareHost = ""
+		if err := a.saveSite(s); err != nil {
 			return err
 		}
 	}

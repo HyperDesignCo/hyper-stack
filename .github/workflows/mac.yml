@@ -36,6 +36,9 @@ jobs:
           done
           file macbin/*
 
+      - name: Build Redis (no official macOS build exists)
+        run: bash scripts/mac-redis.sh macbin
+
       - name: Package, sign and notarize
         env:
           VERSION: ${{ inputs.version || '0.0.0-dev' }}
@@ -89,6 +92,25 @@ jobs:
           "$hyper" up --all
           /usr/bin/curl -sS https://blog.test:8443/ | tee out.txt
           grep -q "PHP 8.3" out.txt
+          # Redis and Mailpit, started because the project's .env uses them. The
+          # Redis built above is put in place by hand: the release that will carry
+          # it does not exist yet.
+          mkdir -p "$HS/bin/redis" "$HS/www/shop/public"
+          tar -xzf macbin/redis-darwin.tar.gz -C "$HS/bin/redis"
+          echo built-here > "$HS/bin/redis/.hyper-installed"
+          touch "$HS/www/shop/artisan"
+          echo '<?php echo "shop";' > "$HS/www/shop/public/index.php"
+          printf 'APP_URL=http://localhost\nCACHE_STORE=redis\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nMAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT=2525\n' > "$HS/www/shop/.env"
+          (cd "$HS/www/shop" && "$hyper" up)
+          cat "$HS/www/shop/.env"
+          grep -q '^MAIL_PORT=1025$' "$HS/www/shop/.env"
+          printf 'PING\r\n' | nc -w 2 127.0.0.1 6379 | tee pong.txt
+          grep -q PONG pong.txt
+          printf 'Subject: from the Mac check\r\n\r\nhello\r\n' > mail.txt
+          /usr/bin/curl -sS smtp://127.0.0.1:1025 --mail-from app@shop.test --mail-rcpt user@example.com --upload-file mail.txt
+          sleep 1
+          /usr/bin/curl -sS http://127.0.0.1:8025/api/v1/messages | grep -q "from the Mac check"
+          "$hyper" status
           "$hyper" self-install
           ls -l "$HOME/Library/Application Support/HyperStack/app/hyper"
           codesign --verify --strict "$HOME/Library/Application Support/HyperStack/app/hyper"

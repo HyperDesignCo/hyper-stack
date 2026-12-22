@@ -50,3 +50,16 @@ func TestUpdateFileBackupAndExampleCopy(t *testing.T) {
 		t.Fatalf("backup %q", b)
 	}
 }
+
+func TestParse(t *testing.T) {
+	got := Parse("# c\r\nA=1\r\nB=\"two words\"\r\nC='x # y'\r\nD=plain # comment\r\nexport E=e\r\nA=second\r\nF=\r\n")
+	want := map[string]string{"A": "1", "B": "two words", "C": "x # y", "D": "plain", "E": "e", "F": ""}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q", k, got[k], v)
+		}
+	}
+}

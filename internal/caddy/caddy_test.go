@@ -76,3 +76,15 @@ func TestMainImportsSitesAndFixesPorts(t *testing.T) {
 		}
 	}
 }
+
+func TestAliasesShareTheSiteBlock(t *testing.T) {
+	s := site()
+	s.Aliases = []string{"bold-words-here.trycloudflare.com"}
+	out, err := Render(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "https://a.test:8443, https://bold-words-here.trycloudflare.com:8443 {") {
+		t.Fatalf("missing alias address:\n%s", out)
+	}
+}

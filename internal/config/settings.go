@@ -13,13 +13,16 @@ type Settings struct {
 	HTTPSPort   int `json:"https_port"`
 	MySQLPort   int `json:"mysql_port"`
 	FPMBasePort int `json:"fpm_base_port"` // PHP 8.2 -> base+2, 8.3 -> base+3 ... each with 4 workers
+	RedisPort   int `json:"redis_port"`
+	MailSMTP    int `json:"mail_smtp_port"` // Mailpit receives the projects' mail here
+	MailUI      int `json:"mail_ui_port"`   // Mailpit's inbox in the browser
 	// Autostart lists project folders to start whenever Hyper Stack starts at login.
 	Autostart []string `json:"autostart,omitempty"`
 }
 
 // DefaultSettings are the standard ports.
 func DefaultSettings() Settings {
-	return Settings{HTTPPort: 80, HTTPSPort: 443, MySQLPort: 3306, FPMBasePort: 9000}
+	return Settings{HTTPPort: 80, HTTPSPort: 443, MySQLPort: 3306, FPMBasePort: 9000, RedisPort: 6379, MailSMTP: 1025, MailUI: 8025}
 }
 
 // LoadSettings reads settings.json, filling missing values with defaults.
@@ -48,6 +51,15 @@ func (p Paths) LoadSettings() (Settings, error) {
 	if s.FPMBasePort == 0 {
 		s.FPMBasePort = d.FPMBasePort
 	}
+	if s.RedisPort == 0 {
+		s.RedisPort = d.RedisPort
+	}
+	if s.MailSMTP == 0 {
+		s.MailSMTP = d.MailSMTP
+	}
+	if s.MailUI == 0 {
+		s.MailUI = d.MailUI
+	}
 	return s, nil
 }
 
@@ -59,6 +71,9 @@ func (p Paths) SaveSettings(s Settings) error {
 	}
 	return os.WriteFile(filepath.Join(p.Root, "settings.json"), b, 0o644)
 }
+
+// MailURL is the address of the Mailpit inbox.
+func (s Settings) MailURL() string { return fmt.Sprintf("http://127.0.0.1:%d", s.MailUI) }
 
 // SiteURL builds the public URL for a domain given the HTTPS port.
 func (s Settings) SiteURL(domain string) string {
