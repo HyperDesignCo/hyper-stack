@@ -144,6 +144,7 @@ jobs:
           old="$RUNNER_TEMP/apps/Hyper Stack.app"
           ditto "/Applications/Hyper Stack.app" "$old"
           pkg=github.com/hyperdesign/hyper-stack/internal
+          rm "$old/Contents/MacOS/hyper"   # go build will not write over a program it did not build
           go build -ldflags "-X $pkg/cli.Version=9.9.8 -X $pkg/update.base=http://127.0.0.1:18777" -o "$old/Contents/MacOS/hyper" ./cmd/hyper
           touch "$old/Contents/old-marker"
           "$old/Contents/MacOS/hyper" update
