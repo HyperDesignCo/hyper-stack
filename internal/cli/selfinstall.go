@@ -23,10 +23,13 @@ Open a new terminal afterwards so the new PATH is picked up.`,
 	c.Flags().Bool("autostart", false, "start the dashboard tray icon when you log in")
 	c.Flags().Bool("no-shortcut", false, "skip the Start menu shortcut")
 	c.Flags().Bool("remove", false, "undo: remove PATH entry, shortcut and autostart (keeps all data)")
+	c.Flags().Bool("show", false, "show the window when the dashboard starts again (used by an update from the window)")
+	_ = c.Flags().MarkHidden("show")
 	c.RunE = func(cmd *cobra.Command, _ []string) error {
 		auto, _ := cmd.Flags().GetBool("autostart")
 		noLnk, _ := cmd.Flags().GetBool("no-shortcut")
 		remove, _ := cmd.Flags().GetBool("remove")
+		show, _ := cmd.Flags().GetBool("show")
 		p, err := config.Default()
 		if err != nil {
 			return err
@@ -70,7 +73,7 @@ Open a new terminal afterwards so the new PATH is picked up.`,
 			fmt.Println("The dashboard will start when you log in.")
 		}
 		if wasRunning {
-			if _, err := ui.Launch(p, res.ExePath, false, false); err != nil {
+			if _, err := ui.Launch(p, res.ExePath, show, false); err != nil {
 				return err
 			}
 		}

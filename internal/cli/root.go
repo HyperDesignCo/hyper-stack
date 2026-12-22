@@ -14,6 +14,7 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/elevate"
 	"github.com/hyperdesign/hyper-stack/internal/runtime/direct"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 	"github.com/hyperdesign/hyper-stack/internal/ui"
 )
 
@@ -32,6 +33,7 @@ func Execute() error {
 	// The Start menu entry starts us from Explorer on purpose, to open the window.
 	cobra.MousetrapHelpText = ""
 	direct.ReleaseTag = releaseTag(Version)
+	update.Current = Version
 	root := &cobra.Command{
 		Use:           "hyper",
 		Short:         "Hyper Stack: local Laravel environments for Hyper Design",
@@ -279,6 +281,7 @@ until you stop sharing (hyper share --stop) or stop the project. No account is n
 	root.AddCommand(uiCmd)
 
 	root.AddCommand(selfInstallCmd())
+	root.AddCommand(updateCmd())
 
 	// Hidden: runs in the elevated copy launched by install/doctor --fix.
 	root.AddCommand(&cobra.Command{

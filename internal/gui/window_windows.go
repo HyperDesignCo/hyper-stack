@@ -185,6 +185,8 @@ type window struct {
 	lastLabel                                      string
 	btnCancel                                      *walk.PushButton
 	btnShare, btnCopyShare, btnSnaps               *walk.PushButton
+	btnUpdate                                      *walk.PushButton
+	lblVersion                                     *walk.Label
 	selected                                       string
 	shownPHP, shownLogs                            []string
 	ignoreToggle                                   bool
@@ -215,6 +217,7 @@ func Run(b Backend, show bool, onQuit func()) error {
 	}
 	w.refresh()
 	w.poll()
+	w.checkUpdate(false)
 	walk.App().Run()
 	if w.ni != nil {
 		_ = w.ni.Dispose()
@@ -240,6 +243,7 @@ func (w *window) build() error {
 				Children: []Widget{
 					Label{AssignTo: &w.status, Text: "Loading...", Alignment: AlignHNearVCenter},
 					HSpacer{},
+					PushButton{AssignTo: &w.btnUpdate, MinSize: Size{Width: 120}, MaxSize: Size{Height: 32}, Text: "Update", Visible: false, OnClicked: w.installUpdate},
 					PushButton{AssignTo: &w.btnInstall, MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Install...", Visible: false, OnClicked: w.install},
 					PushButton{AssignTo: &w.btnUpAll, MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Start all", OnClicked: w.startAll},
 					PushButton{AssignTo: &w.btnStopAll, MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Stop all", OnClicked: w.stopAll},
@@ -282,6 +286,11 @@ func (w *window) build() error {
 						CheckBox{AssignTo: &w.chkLogin, Text: "Start Hyper Stack when I sign in to Windows", OnClicked: w.toggleLogin},
 						TextEdit{AssignTo: &w.setInfo, ReadOnly: true, VScroll: true},
 						Label{Text: "To change ports, run: hyper config set http_port 8080  (or https_port, mysql_port, redis_port, mail_smtp_port, mail_ui_port), then restart the services."},
+						Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
+							Label{AssignTo: &w.lblVersion, Text: "Version"},
+							PushButton{Text: "Check for updates", OnClicked: func() { w.checkUpdate(true) }},
+							HSpacer{},
+						}},
 					}},
 				},
 			},

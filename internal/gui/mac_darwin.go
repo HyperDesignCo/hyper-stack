@@ -29,6 +29,7 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/brand"
 	"github.com/hyperdesign/hyper-stack/internal/config"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 )
 
 func init() {
@@ -82,6 +83,12 @@ func Run(b Backend, show bool, onQuit func()) error {
 		for {
 			time.Sleep(4 * time.Second)
 			w.refresh()
+		}
+	}()
+	go func() { // is a newer version out? Asked now and every few hours after.
+		for {
+			_, _ = update.Cached(context.Background(), 6*time.Hour)
+			time.Sleep(6 * time.Hour)
 		}
 	}()
 	sig := make(chan os.Signal, 1)
@@ -181,6 +188,7 @@ func (w *macWindow) refresh() {
 	out, _ := json.Marshal(map[string]any{
 		"status": status, "installVisible": !st.Installed, "allEnabled": st.Installed, "loginOn": st.LoginStart,
 		"settings": set, "php": st.PHPVersions, "logs": st.LogFiles, "sites": sites, "services": services,
+		"updateTitle": updateTitle(),
 	})
 	cs := cstr(string(out))
 	C.hs_update(cs)
@@ -428,6 +436,8 @@ func (w *macWindow) handle(name, arg string) {
 		}
 	case "snapshots":
 		w.snapshots()
+	case "update":
+		w.updateNow()
 	case "check":
 		w.check()
 	case "fix":
@@ -659,4 +669,36 @@ func humanSize(n int64) string {
 		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 	}
 	return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+}
+
+// updateTitle names the header button: "Update to v0.9.1" once a newer
+// version is known (see watchUpdates), else "Check for updates".
+func updateTitle() string {
+	if in, ok := update.Known(); ok && in.Available {
+		return "Update to " + in.Latest
+	}
+	return "Check for updates"
+}
+
+func (w *macWindow) updateNow() {
+	in, err := update.Cached(context.Background(), 0)
+	switch {
+	case err != nil:
+		alert("Check for updates", err.Error(), true)
+		return
+	case in.Dev:
+		alert("Check for updates", "This is a development build. The newest release is "+in.Latest+".", false)
+		return
+	case !in.Available:
+		alert("Check for updates", "You have the newest version ("+in.Current+").", false)
+		return
+	}
+	msg := "You have " + in.Current + ". It is downloaded from GitHub and checked before it is installed. " +
+		"Your projects, databases and settings are kept, and your sites keep running.\n\nHyper Stack closes and opens again by itself."
+	if alert("Install Hyper Stack "+in.Latest+"?", msg, false, "Update now", "Later") != 0 {
+		return
+	}
+	w.run("Update Hyper Stack to "+in.Latest, func(ctx context.Context, a *app.App) error {
+		return update.InstallNewest(ctx, a.Out)
+	})
 }

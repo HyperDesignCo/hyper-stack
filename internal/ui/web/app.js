@@ -40,6 +40,7 @@ let state = null;
 let health = [];
 let jobTimer = null;
 let busy = false;
+let upd = null; // what /api/update said: a newer version?
 
 function toast(msg) {
   const t = $("#toast");
@@ -71,13 +72,21 @@ function renderSummary() {
 
 function renderBanner() {
   const b = $("#banner");
+  if (!state) return;
   b.replaceChildren();
   if (!state.installed) {
     b.append(h("div", { class: "banner warn" },
       h("div", {}, h("b", {}, "Welcome. Hyper Stack is not installed yet. "),
         "Choose a folder: PHP, MySQL, phpMyAdmin and the rest go inside it (about 300 MB), with a www folder for all your projects. Windows asks for administrator permission once."),
       h("button", { class: "btn primary", disabled: busy, onclick: installWizard }, "Choose folder and install")));
-  } else if (!state.hosts_writable) {
+  }
+  if (upd && upd.available) {
+    b.append(h("div", { class: "banner info" },
+      h("div", {}, h("b", {}, "Hyper Stack " + upd.latest + " is available. "), "You have " + upd.current + ". Your projects, databases and settings are kept. ",
+        h("a", { href: upd.notes, target: "_blank", rel: "noopener" }, "What is new")),
+      h("button", { class: "btn primary", disabled: busy, onclick: installUpdate }, "Update now")));
+  }
+  if (state.installed && !state.hosts_writable) {
     b.append(h("div", { class: "banner warn" },
       h("div", {}, h("b", {}, "Setup is incomplete. "), "Hyper Stack cannot edit the hosts file or the local certificate is not trusted."),
       h("button", { class: "btn primary", disabled: busy, onclick: () => start("/api/doctor-fix", {}) }, "Fix now")));
@@ -452,6 +461,24 @@ function restoreSnapshot(p, s) {
   ], "Restore", () => start("/api/snapshot", { name: p.name, restore: s.name }));
 }
 
+async function checkUpdate(force) {
+  try {
+    upd = await api("/api/update" + (force ? "?force=1" : ""));
+    $("#version").textContent = upd.dev ? "Development build " + upd.current : "Version " + upd.current;
+    if (force) toast(upd.available ? "Hyper Stack " + upd.latest + " is available" : upd.dev ? "A development build is not updated" : "You have the newest version");
+    renderBanner();
+  } catch (e) {
+    if (force) toast(e.message);
+  }
+}
+
+function installUpdate() {
+  modal("Update to Hyper Stack " + upd.latest + "?", [
+    h("p", {}, "The new version is downloaded from GitHub and checked before it is installed. Your projects, databases and settings are kept, and your sites keep running."),
+    h("p", { class: "muted" }, "Hyper Stack closes and opens again by itself. If this browser page stops responding, open the dashboard again from the tray icon."),
+  ], "Update now", () => start("/api/update-install", {}));
+}
+
 function removeProject(p) {
   modal("Remove " + p.name + "?", [
     h("p", {}, "It is stopped and removed from this list. Its folder and database are not deleted."),
@@ -494,6 +521,7 @@ $("#btn-stopall").onclick = () => modal("Stop all services?", [
   h("p", {}, "nginx, PHP and MySQL stop, so every project goes offline. Your files and databases are kept."),
 ], "Stop all", () => start("/api/stop-all", {}));
 $("#btn-recheck").onclick = loadHealth;
+$("#btn-update-check").onclick = () => checkUpdate(true);
 $("#btn-fix").onclick = () => start("/api/doctor-fix", {});
 $("#btn-log").onclick = () => showLogs($("#log-file").value);
 $("#log-file").onchange = () => showLogs($("#log-file").value);
@@ -515,6 +543,8 @@ $("#ports").onsubmit = async (ev) => {
 (async function init() {
   await refresh();
   loadHealth();
+  checkUpdate(false);
+  setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
   try {
     const j = await api("/api/jobs/current");
     if (j && j.status === "running") watchJob(j.id);

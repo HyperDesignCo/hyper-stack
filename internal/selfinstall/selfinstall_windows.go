@@ -203,6 +203,9 @@ func createShortcut(exe string) (string, error) {
 	if lnk == "" {
 		return "", fmt.Errorf("APPDATA is not set")
 	}
+	if err := os.MkdirAll(filepath.Dir(lnk), 0o755); err != nil {
+		return "", err
+	}
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 	script := fmt.Sprintf(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(%s); $s.TargetPath = %s; $s.Arguments = 'ui'; `+
 		`$s.WorkingDirectory = %s; $s.IconLocation = %s; $s.Description = 'Hyper Stack dashboard'; $s.WindowStyle = 7; $s.Save()`,

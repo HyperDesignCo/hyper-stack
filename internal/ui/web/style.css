@@ -67,6 +67,7 @@ select, input[type=text], input[type=number] { font: inherit; padding: 6px 8px; 
 .small-log { max-height: 240px; }
 .banner { border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.info { background: var(--ok-bg); color: var(--ok); }
 .banner.bad { background: var(--bad-bg); color: var(--bad); }
 .banner b { font-weight: 650; }
 .drawer { position: fixed; right: 16px; bottom: 16px; width: min(640px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); padding: 14px; z-index: 20; }

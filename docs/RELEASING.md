@@ -17,6 +17,7 @@ The `release` workflow (`.github/workflows/release.yml`) then builds, signs and 
 | `install.sh` | the Mac Terminal installer |
 | `checksums.txt` | SHA-256 of the downloads; the installers refuse a file that does not match |
 | `install.ps1` | the installer developers run |
+| `redis-darwin.tar.gz` | Redis for macOS, built and signed by `mac.yml` (Redis publishes no Mac build) |
 
 To rehearse without publishing, run `.\scripts\build.ps1 -Version 0.1.0` and `.\scripts\test-release.ps1`.
 
@@ -35,7 +36,14 @@ Keep the `.p12`, the `.p8` and the password out of the repository. The certifica
 
 ## Updating developers
 
-Re-running `install.ps1` (or `hyper self-install` with a newer exe) replaces `hyper.exe`, stops and restarts the dashboard if it was running, and changes nothing else. Projects, databases and the certificate are untouched.
+From version 0.9.1 on, Hyper Stack looks for a newer release by itself (when the window opens, then every six hours) and shows **Update to vX**; `hyper update` does the same from a terminal. It reads the release that `releases/latest` points to, so a release is offered as soon as it is published, and only a version newer than the running one is.
+
+The update downloads the release's own files (`hyper-windows-amd64.zip`, `HyperStack-mac.dmg`, or `hyper-darwin-<arch>` for a Terminal install), refuses any that does not match `checksums.txt`, and then:
+
+- on Windows and for a Terminal install on a Mac, runs the new program's `self-install`, which stops the dashboard, replaces the program and starts the dashboard again;
+- for `Hyper Stack.app`, stops the app, puts the app from the DMG in its place and opens it again.
+
+Re-running `install.ps1` still works and does the same. Projects, databases, settings and the certificate are untouched either way.
 
 ## Known gaps
 
