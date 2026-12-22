@@ -85,6 +85,8 @@ What Hyper Stack works out from the folder alone (no `hyper.json` needed):
 | Web root | `public/`, `public_html/` or `web/` if it contains an index file, else the folder itself |
 | Database | created automatically, named after the folder (`my_shop`) |
 | `.env` | for Laravel-style folders only: `APP_URL`, `DB_*` are filled in; everything else is kept |
+| Redis | started if `.env` uses it (`CACHE_STORE`, `SESSION_DRIVER` or `QUEUE_CONNECTION` is `redis`), and `REDIS_HOST`/`REDIS_PORT` are filled in |
+| Mail | if `.env` sends mail over SMTP to this machine, `MAIL_HOST`/`MAIL_PORT` point at Mailpit, so every email lands in **Mail inbox** instead of a real mailbox |
 
 For plain PHP projects the connection is `127.0.0.1`, user `root`, **empty password** (`hyper db:info` shows host and port).
 
@@ -101,6 +103,8 @@ Add a `hyper.json` only when you need more control (a specific PHP version or ex
 }
 ```
 
+Redis and Mailpit are downloaded the first time a project needs them (or list them in `hyper.json`: `"services": ["redis", "mailpit"]`). Mailpit's inbox is at `http://127.0.0.1:8025` (`hyper mail`, or **Mail inbox** in the window).
+
 First-time `setup` commands come from the project's own repository, so **Start all never runs them**. Start such a project on its own (the window shows the commands and asks you to confirm; on the command line `cd` into it and run `hyper up`).
 
 ### Upgrading an old project (for example Laravel 5.8 to 12)
@@ -115,6 +119,22 @@ Old PHP versions are there for this. A project runs on the PHP it needs, and you
 | 11, 12 | 8.2 or newer | `hyper php 8.3` |
 
 `hyper php <version>` (or the PHP dropdown on the project card) saves the version in the project's `hyper.json`, keeps its other settings, and restarts it. `hyper php` alone shows what a project runs on. PHP 7.4, 8.0 and 8.1 are end-of-life and are meant for upgrades and old code, not new projects.
+
+### Database snapshots
+
+A snapshot is a saved copy of a project's database. Take one before a migration or an import, and go back to it in one step (**Snapshots...** on the project, or):
+
+```
+hyper db:snapshot "before migration"
+hyper db:snapshots
+hyper db:restore 20261222-101500-before-migration
+```
+
+Restoring first saves what is in the database now as a `before-restore` snapshot, so a restore can itself be undone. Snapshots are gzipped dumps in `snapshots\<database>\`.
+
+### Sharing a site on the internet
+
+**Share on the internet...** on a running project (or `hyper share` in its folder) gives it a temporary public address such as `https://some-words.trycloudflare.com`, through a Cloudflare quick tunnel: no account, no router settings. Use it to show a client your work or to receive webhooks. **Anyone with the address can open the site** until you stop sharing (`hyper share --stop`) or stop the project. Every share gets a new address. cloudflared is downloaded the first time (about 40 MB).
 
 ### Start automatically
 
@@ -136,7 +156,10 @@ Projects whose `hyper.json` has first-time `setup` commands you have not reviewe
 | `hyper status` | Services and projects |
 | `hyper doctor [--fix]` | Check ports (it names Laragon/XAMPP/IIS), certificate trust and hosts entries |
 | `hyper db:open` / `db:info` / `db:import dump.sql.gz` | phpMyAdmin / connection details / import with progress. Foreign keys are not checked while loading (like a normal restore). Add `--fresh` to empty the database first (its old contents are saved to `backups\`), for example after an import that stopped half way |
-| `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again) |
+| `hyper db:snapshot [label]` / `db:snapshots [--delete name]` / `db:restore <name>` | Save, list, delete and restore copies of the project's database (see above) |
+| `hyper share [--stop]` | Give the project a temporary public address (see above) |
+| `hyper mail` | Open the Mailpit inbox where every email the projects send lands |
+| `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again). Also `https_port`, `mysql_port`, `redis_port` (6379), `mail_smtp_port` (1025), `mail_ui_port` (8025) |
 | `hyper autostart [on\|off\|add\|remove]` | What starts by itself at sign-in (see above) |
 | `hyper self-install [--autostart] [--remove]` | Put hyper.exe on PATH, Start menu, optional login start |
 | `hyper move <folder>` | Move the whole install to another folder or drive (`--keep-old` keeps the old folder) |
@@ -149,8 +172,9 @@ Everything is in the folder you chose, except `hyper.exe` itself (`%LOCALAPPDATA
 ```
 D:\Hyper\
   www\        your projects (never touched by uninstall)
-  bin\        PHP, MySQL, nginx, phpMyAdmin, Composer, Node
-  data\       MySQL databases
+  bin\        PHP, MySQL, nginx, phpMyAdmin, Composer, Node (and Redis, Mailpit, cloudflared when first used)
+  data\       MySQL databases, Redis and Mailpit data
+  snapshots\  database snapshots
   certs\ logs\ run\ sites\ cache\
 ```
 
@@ -166,7 +190,8 @@ D:\Hyper\
 - The local certificate authority can only vouch for `*.test`, so it cannot be abused to impersonate real websites.
 - MySQL listens on `127.0.0.1` only, and root has **no password**, exactly like Laragon and XAMPP, so `root` with an empty password just works for any project. That also means any program running as you on this machine can use the databases: do not keep production data in them. (Installs made by version 0.1.x keep the generated password they stored in Windows Credential Manager.)
 - One broken project cannot take the others down: each site's web config is checked before it goes live.
-- The dashboard listens on `127.0.0.1` only, behind a random token.
+- The dashboard listens on `127.0.0.1` only, behind a random token. Redis and Mailpit also listen on `127.0.0.1` only.
+- Nothing is reachable from the internet unless you press **Share** on a project, and then only that project, until you stop sharing.
 
 ## Develop
 

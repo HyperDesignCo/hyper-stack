@@ -231,7 +231,8 @@ static void buildWindow(void) {
     NSView *spacer = [NSView new];
     [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *header = hstack(@[statusLabel, spacer, makeButton(@"Install...", @"install"), makeButton(@"Start all", @"startall"),
-                                    makeButton(@"Stop all", @"stopall"), makeButton(@"Open www folder", @"www")], 8);
+                                    makeButton(@"Stop all", @"stopall"), makeButton(@"Open www folder", @"www"),
+                                    makeButton(@"Mail inbox", @"mail")], 8);
     header.distribution = NSStackViewDistributionFill;
     buttons[@"install"].hidden = YES;
 
@@ -242,7 +243,9 @@ static void buildWindow(void) {
     phpPop.identifier = @"phpchoice";
     siteAuto = makeCheck(@"Start with Hyper Stack", @"siteauto");
     NSStackView *side = vstack(@[makeButton(@"Start", @"start"), makeButton(@"Stop", @"stop"), makeButton(@"Open site", @"open"),
-                                  makeButton(@"phpMyAdmin", @"pma"), makeButton(@"Import SQL...", @"import"), makeButton(@"Open folder", @"folder"),
+                                  makeButton(@"phpMyAdmin", @"pma"), makeButton(@"Import SQL...", @"import"),
+                                  makeButton(@"Snapshots...", @"snapshots"), makeButton(@"Share on the internet...", @"share"),
+                                  makeButton(@"Copy public address", @"copyshare"), makeButton(@"Open folder", @"folder"),
                                   makeLabel(@"PHP version:"), phpPop, makeButton(@"Switch PHP", @"switchphp"), siteAuto,
                                   makeButton(@"Remove from list", @"forget")], 8);
     for (NSView *v in side.views) {
@@ -453,9 +456,10 @@ void hs_set_selection(const char *json) {
     later(^{
         NSDictionary *o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
         if (![o isKindOfClass:[NSDictionary class]]) return;
-        for (NSString *k in @[@"start", @"stop", @"open", @"pma", @"import", @"folder", @"switchphp", @"forget"]) {
+        for (NSString *k in @[@"start", @"stop", @"open", @"pma", @"import", @"folder", @"switchphp", @"forget", @"snapshots", @"share", @"copyshare"]) {
             buttons[k].enabled = [o[k] boolValue];
         }
+        if ([o[@"shareTitle"] isKindOfClass:[NSString class]]) buttons[@"share"].title = o[@"shareTitle"];
         siteAuto.enabled = [o[@"siteauto"] boolValue];
         phpPop.enabled = [o[@"switchphp"] boolValue];
         siteAuto.state = [o[@"siteautoOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
@@ -536,6 +540,47 @@ char *hs_open_folder(const char *title) { return panel(S(title), YES); }
     if ([p runModal] == NSModalResponseOK && p.URL.path) self.field.stringValue = p.URL.path;
 }
 @end
+
+int hs_snapshot_dialog(const char *title, const char *msg, const char *items, char **outLabel, int *outIndex) {
+    __block int result = -1;
+    NSString *t = S(title), *m = S(msg);
+    NSData *d = [S(items) dataUsingEncoding:NSUTF8StringEncoding];
+    onMain(^{
+        NSArray *entries = list([NSJSONSerialization JSONObjectWithData:d options:0 error:nil]);
+        NSAlert *a = [NSAlert new];
+        a.messageText = t;
+        a.informativeText = m;
+        NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 440, 64)];
+        NSTextField *label = [NSTextField textFieldWithString:@""];
+        label.placeholderString = @"Label for a new snapshot (optional)";
+        label.frame = NSMakeRect(0, 36, 440, 24);
+        NSPopUpButton *pop = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 440, 28) pullsDown:NO];
+        for (id it in entries) {
+            if ([it isKindOfClass:[NSString class]]) [pop addItemWithTitle:it];
+        }
+        if (pop.numberOfItems == 0) {
+            [pop addItemWithTitle:@"No snapshots yet"];
+            pop.enabled = NO;
+        }
+        [acc addSubview:label];
+        [acc addSubview:pop];
+        a.accessoryView = acc;
+        [a addButtonWithTitle:@"Save a snapshot now"];
+        NSButton *restore = [a addButtonWithTitle:@"Restore selected"];
+        NSButton *del = [a addButtonWithTitle:@"Delete selected"];
+        [a addButtonWithTitle:@"Close"];
+        restore.enabled = del.enabled = pop.enabled;
+        [NSApp activateIgnoringOtherApps:YES];
+        NSModalResponse r = [a runModal];
+        int choice = (int)(r - NSAlertFirstButtonReturn);
+        if (choice >= 0 && choice <= 2) {
+            result = choice;
+            *outLabel = strdup(label.stringValue.UTF8String);
+            *outIndex = (int)pop.indexOfSelectedItem;
+        }
+    });
+    return result;
+}
 
 int hs_install_dialog(const char *dir, int dirEditable, int httpPort, int httpsPort, int mysqlPort, char **outDir, int *outPorts) {
     __block int accepted = 0;

@@ -339,6 +339,63 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return a.DBImport(ctx, root, in.Path, in.Fresh)
 		})
 	}))
+	mux.HandleFunc("/api/mail", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		s.startJob(w, "Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
+	}))
+	mux.HandleFunc("/api/share", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in struct {
+			Name string
+			Stop bool
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Stop {
+			s.startJob(w, "Stop sharing "+in.Name, func(ctx context.Context, a *app.App) error { return a.StopShare(ctx, in.Name) })
+			return
+		}
+		s.startJob(w, "Share "+in.Name, func(ctx context.Context, a *app.App) error {
+			_, err := a.Share(ctx, in.Name)
+			return err
+		})
+	}))
+	mux.HandleFunc("/api/snapshots", s.read(func(a *app.App, r *http.Request) (any, error) {
+		db, ok := a.SiteDB(r.URL.Query().Get("name"))
+		if !ok {
+			return nil, fmt.Errorf("unknown project %q", r.URL.Query().Get("name"))
+		}
+		return a.Snapshots(db), nil
+	}))
+	mux.HandleFunc("/api/snapshot", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in struct {
+			Name, Label, Restore, Delete string
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		db, ok := a.SiteDB(in.Name)
+		if !ok {
+			writeErr(w, http.StatusNotFound, fmt.Errorf("unknown project %q", in.Name))
+			return
+		}
+		switch {
+		case in.Delete != "":
+			if err := a.DeleteSnapshot(db, in.Delete); err != nil {
+				writeErr(w, http.StatusBadRequest, err)
+				return
+			}
+			writeJSON(w, map[string]bool{"ok": true})
+		case in.Restore != "":
+			s.startJob(w, "Restore "+in.Restore+" into "+db, func(ctx context.Context, a *app.App) error {
+				return a.RestoreSnapshot(ctx, db, in.Restore)
+			})
+		default:
+			s.startJob(w, "Save a snapshot of "+db, func(ctx context.Context, a *app.App) error {
+				_, err := a.TakeSnapshot(ctx, db, in.Label)
+				return err
+			})
+		}
+	}))
 	mux.HandleFunc("/api/pick-file", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		p, err := pickFile(r.Context())
 		if err != nil {

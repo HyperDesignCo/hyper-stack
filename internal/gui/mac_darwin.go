@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -107,6 +108,8 @@ func siteStatus(s app.SiteInfo) string {
 	switch {
 	case s.Error != "":
 		return "Problem"
+	case s.Online && s.ShareURL != "":
+		return "Running, shared"
 	case s.Online:
 		return "Running"
 	case s.Discovered:
@@ -171,8 +174,10 @@ func (w *macWindow) refresh() {
 	default:
 		status = fmt.Sprintf("Everything is stopped. Projects live in %s", st.WWW)
 	}
-	set := fmt.Sprintf("Install folder: %s\nProjects folder (www): %s\nWeb ports: http %d, https %d\nMySQL: 127.0.0.1:%d, user root, no password\nphpMyAdmin: %s\nHosts file writable: %v\n",
-		st.DataDir, st.WWW, st.Settings.HTTPPort, st.Settings.HTTPSPort, st.Settings.MySQLPort, st.PMAURL, st.HostsWrite)
+	set := fmt.Sprintf("Install folder: %s\nProjects folder (www): %s\nWeb ports: http %d, https %d\nMySQL: 127.0.0.1:%d, user root, no password\nphpMyAdmin: %s\n"+
+		"Mail inbox (Mailpit): %s, projects send to SMTP 127.0.0.1:%d\nRedis: 127.0.0.1:%d\nHosts file writable: %v\n",
+		st.DataDir, st.WWW, st.Settings.HTTPPort, st.Settings.HTTPSPort, st.Settings.MySQLPort, st.PMAURL,
+		st.MailURL, st.Settings.MailSMTP, st.Settings.RedisPort, st.HostsWrite)
 	out, _ := json.Marshal(map[string]any{
 		"status": status, "installVisible": !st.Installed, "allEnabled": st.Installed, "loginOn": st.LoginStart,
 		"settings": set, "php": st.PHPVersions, "logs": st.LogFiles, "sites": sites, "services": services,
@@ -205,6 +210,11 @@ func (w *macWindow) pushSelection() {
 	versions := w.state.PHPVersions
 	w.mu.Unlock()
 	busy := w.busy()
+	shared := ok && s.ShareURL != ""
+	shareTitle := "Share on the internet..."
+	if shared {
+		shareTitle = "Stop sharing"
+	}
 	idx := -1
 	for i, v := range versions {
 		if v == s.PHP {
@@ -215,6 +225,8 @@ func (w *macWindow) pushSelection() {
 		"start": ok && installed && !busy, "stop": ok && s.Online && !busy, "open": ok && s.Online, "pma": ok && installed,
 		"import": ok && installed, "folder": ok, "switchphp": ok && installed && !busy, "forget": ok && !s.Discovered && !busy,
 		"siteauto": ok && installed, "siteautoOn": ok && s.Autostart, "phpIndex": idx,
+		"snapshots": ok && !s.Discovered && installed, "share": ok && !busy && (s.Online || shared),
+		"copyshare": shared, "shareTitle": shareTitle,
 	})
 	cs := cstr(string(out))
 	C.hs_set_selection(cs)
@@ -402,6 +414,20 @@ func (w *macWindow) handle(name, arg string) {
 				w.run("Remove "+s.Name, func(ctx context.Context, a *app.App) error { return a.ForgetSite(ctx, s.Name) })
 			}
 		}
+	case "mail":
+		w.run("Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
+	case "share":
+		w.share()
+	case "copyshare":
+		if s, ok := w.current(); ok && s.ShareURL != "" {
+			cmd := exec.Command("pbcopy")
+			cmd.Stdin = strings.NewReader(s.ShareURL)
+			if err := cmd.Run(); err != nil {
+				alert("Copy public address", err.Error(), true)
+			}
+		}
+	case "snapshots":
+		w.snapshots()
 	case "check":
 		w.check()
 	case "fix":
@@ -543,4 +569,94 @@ func (w *macWindow) install() {
 	}
 	p := app.Ports{HTTP: int(ports[0]), HTTPS: int(ports[1]), MySQL: int(ports[2])}
 	w.run("Install Hyper Stack", func(ctx context.Context, a *app.App) error { return a.InstallTo(ctx, chosen, p) })
+}
+
+func (w *macWindow) share() {
+	s, ok := w.current()
+	if !ok {
+		return
+	}
+	if s.ShareURL != "" {
+		w.run("Stop sharing "+s.Name, func(ctx context.Context, a *app.App) error { return a.StopShare(ctx, s.Name) })
+		return
+	}
+	msg := "Hyper Stack asks Cloudflare for a temporary public address (https://<words>.trycloudflare.com).\n\n" +
+		"Anyone with that address can open " + s.Domain + " until you stop sharing or stop the project. " +
+		"No account is needed. The first time downloads cloudflared (about 40 MB)."
+	if alert("Share "+s.Name+" on the internet?", msg, false, "Share", "Cancel") != 0 {
+		return
+	}
+	w.run("Share "+s.Name, func(ctx context.Context, a *app.App) error {
+		_, err := a.Share(ctx, s.Name)
+		return err
+	})
+}
+
+// snapshots shows a project's saved database copies: save, restore or delete one.
+func (w *macWindow) snapshots() {
+	s, ok := w.current()
+	if !ok || s.Discovered {
+		return
+	}
+	a, err := w.b.NewApp(io.Discard)
+	if err != nil {
+		return
+	}
+	list := a.Snapshots(s.Database)
+	a.Close()
+	items := make([]string, 0, len(list))
+	for _, sn := range list {
+		items = append(items, fmt.Sprintf("%s   (%s)", sn.Name, humanSize(sn.Size)))
+	}
+	js, _ := json.Marshal(items)
+	t := cstr("Snapshots of " + s.Database)
+	m := cstr("A snapshot is a saved copy of the database. Take one before a migration or an import, and go back to it in one step.")
+	it := cstr(string(js))
+	var outLabel *C.char
+	var idx C.int
+	r := int(C.hs_snapshot_dialog(t, m, it, &outLabel, &idx))
+	C.free(unsafe.Pointer(t))
+	C.free(unsafe.Pointer(m))
+	C.free(unsafe.Pointer(it))
+	label := ""
+	if outLabel != nil {
+		label = C.GoString(outLabel)
+		C.free(unsafe.Pointer(outLabel))
+	}
+	i := int(idx)
+	switch {
+	case r == 0:
+		w.run("Save a snapshot of "+s.Database, func(ctx context.Context, a *app.App) error {
+			_, err := a.TakeSnapshot(ctx, s.Database, label)
+			return err
+		})
+	case r == 1 && i >= 0 && i < len(list):
+		sn := list[i]
+		msg := "Replace " + s.Database + " with the copy from " + sn.Created.Format("2006-01-02 15:04:05") + "?\n\n" +
+			"What is in it now is saved as a \"before-restore\" snapshot first, so you can go back."
+		if alert("Restore "+s.Database, msg, true, "Restore", "Cancel") != 0 {
+			return
+		}
+		w.run("Restore "+sn.Name+" into "+s.Database, func(ctx context.Context, a *app.App) error {
+			return a.RestoreSnapshot(ctx, s.Database, sn.Name)
+		})
+	case r == 2 && i >= 0 && i < len(list):
+		sn := list[i]
+		if alert("Delete snapshot", "Delete the snapshot "+sn.Name+"?", true, "Delete", "Cancel") != 0 {
+			return
+		}
+		if a, err := w.b.NewApp(io.Discard); err == nil {
+			if err := a.DeleteSnapshot(s.Database, sn.Name); err != nil {
+				alert("Delete snapshot", err.Error(), true)
+			}
+			a.Close()
+		}
+	}
+}
+
+func humanSize(n int64) string {
+	if n >= 1<<20 {
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	}
+	return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
 }

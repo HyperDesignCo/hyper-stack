@@ -94,6 +94,8 @@ func siteStatus(s app.SiteInfo) string {
 	switch {
 	case s.Error != "":
 		return "Problem"
+	case s.Online && s.ShareURL != "":
+		return "Running, shared"
 	case s.Online:
 		return "Running"
 	case s.Discovered:
@@ -182,6 +184,7 @@ type window struct {
 	lastLog                                        string
 	lastLabel                                      string
 	btnCancel                                      *walk.PushButton
+	btnShare, btnCopyShare, btnSnaps               *walk.PushButton
 	selected                                       string
 	shownPHP, shownLogs                            []string
 	ignoreToggle                                   bool
@@ -241,6 +244,9 @@ func (w *window) build() error {
 					PushButton{AssignTo: &w.btnUpAll, MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Start all", OnClicked: w.startAll},
 					PushButton{AssignTo: &w.btnStopAll, MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Stop all", OnClicked: w.stopAll},
 					PushButton{MinSize: Size{Width: 130}, MaxSize: Size{Height: 32}, Text: "Open www folder", OnClicked: func() { w.run("Open www folder", func(a *app.App) error { return a.OpenWWW() }) }},
+					PushButton{MinSize: Size{Width: 100}, MaxSize: Size{Height: 32}, Text: "Mail inbox", OnClicked: func() {
+						w.runCtx("Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
+					}},
 				},
 			},
 			TabWidget{
@@ -275,7 +281,7 @@ func (w *window) build() error {
 					{Title: "Settings", Layout: VBox{}, Children: []Widget{
 						CheckBox{AssignTo: &w.chkLogin, Text: "Start Hyper Stack when I sign in to Windows", OnClicked: w.toggleLogin},
 						TextEdit{AssignTo: &w.setInfo, ReadOnly: true, VScroll: true},
-						Label{Text: "To change ports, run: hyper config set http_port 8080  (or https_port, mysql_port), then restart the services."},
+						Label{Text: "To change ports, run: hyper config set http_port 8080  (or https_port, mysql_port, redis_port, mail_smtp_port, mail_ui_port), then restart the services."},
 					}},
 				},
 			},
@@ -308,6 +314,9 @@ func (w *window) projectsPage() []Widget {
 				PushButton{AssignTo: &w.btnOpen, Text: "Open site", OnClicked: w.openSite},
 				PushButton{AssignTo: &w.btnPMA, Text: "phpMyAdmin", OnClicked: w.openPMA},
 				PushButton{AssignTo: &w.btnImport, Text: "Import SQL...", OnClicked: w.importSQL},
+				PushButton{AssignTo: &w.btnSnaps, Text: "Snapshots...", OnClicked: w.snapshots},
+				PushButton{AssignTo: &w.btnShare, Text: "Share on the internet...", OnClicked: w.share},
+				PushButton{AssignTo: &w.btnCopyShare, Text: "Copy public address", Visible: false, OnClicked: w.copyShare},
 				PushButton{AssignTo: &w.btnFolder, Text: "Open folder", OnClicked: w.openFolder},
 				Label{Text: "PHP version:"},
 				ComboBox{AssignTo: &w.phpBox, MinSize: Size{Width: 120}},
@@ -492,6 +501,8 @@ func settingsText(st app.State) string {
 	fmt.Fprintf(&sb, "Web ports: http %d, https %d\r\n", st.Settings.HTTPPort, st.Settings.HTTPSPort)
 	fmt.Fprintf(&sb, "MySQL: 127.0.0.1:%d, user root, no password\r\n", st.Settings.MySQLPort)
 	fmt.Fprintf(&sb, "phpMyAdmin: %s\r\n", st.PMAURL)
+	fmt.Fprintf(&sb, "Mail inbox (Mailpit): %s, projects send to SMTP 127.0.0.1:%d\r\n", st.MailURL, st.Settings.MailSMTP)
+	fmt.Fprintf(&sb, "Redis: 127.0.0.1:%d\r\n", st.Settings.RedisPort)
 	fmt.Fprintf(&sb, "Hosts file writable: %v\r\n", st.HostsWrite)
 	return sb.String()
 }
@@ -510,13 +521,22 @@ func (w *window) selectionChanged() {
 		w.selected = s.Name
 	}
 	busy := w.busy()
-	for _, b := range []*walk.PushButton{w.btnStart, w.btnStop, w.btnOpen, w.btnPMA, w.btnImport, w.btnFolder, w.btnPHP, w.btnForget} {
+	for _, b := range []*walk.PushButton{w.btnStart, w.btnStop, w.btnOpen, w.btnPMA, w.btnImport, w.btnFolder, w.btnPHP, w.btnForget, w.btnSnaps} {
 		b.SetEnabled(ok && w.state.Installed)
 	}
 	w.btnStart.SetEnabled(ok && w.state.Installed && !busy)
 	w.btnStop.SetEnabled(ok && s.Online && !busy)
 	w.btnOpen.SetEnabled(ok && s.Online)
 	w.btnForget.SetEnabled(ok && !s.Discovered && !busy)
+	w.btnSnaps.SetEnabled(ok && !s.Discovered && w.state.Installed)
+	shared := ok && s.ShareURL != ""
+	if shared {
+		_ = w.btnShare.SetText("Stop sharing")
+	} else {
+		_ = w.btnShare.SetText("Share on the internet...")
+	}
+	w.btnShare.SetEnabled(ok && !busy && (shared || s.Online))
+	w.btnCopyShare.SetVisible(shared)
 	w.chkSiteAuto.SetEnabled(ok && w.state.Installed)
 	if ok {
 		w.ignoreToggle = true

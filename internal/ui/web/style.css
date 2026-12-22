@@ -85,3 +85,7 @@ select, input[type=text], input[type=number] { font: inherit; padding: 6px 8px; 
 .switch.small { font-size: 13px; color: var(--muted); margin-top: 10px; }
 
 .phpsel { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--idle-bg); color: var(--text); cursor: pointer; }
+.share { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; word-break: break-all; }
+table.snaps { width: 100%; margin-top: 8px; }
+table.snaps td { padding: 4px 6px; vertical-align: middle; }
+table.snaps td:last-child { white-space: nowrap; text-align: right; }

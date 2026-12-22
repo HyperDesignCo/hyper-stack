@@ -780,7 +780,12 @@ func purgeDataDir(root string, say func(string, ...any)) error {
 // ownsProcess reports whether a listener is one of our own binaries (Windows
 // mysqld and php-cgi run as a launcher plus a child, so pids alone are not enough).
 func (a *App) ownsProcess(o doctor.Owner) bool {
-	return o.Path != "" && strings.HasPrefix(strings.ToLower(o.Path), strings.ToLower(a.P.Root))
+	if o.Path == "" {
+		return false
+	}
+	// Clean both: HYPER_HOME may be written with forward slashes (E:/Hyper Stack).
+	root := strings.ToLower(filepath.Clean(a.P.Root)) + string(filepath.Separator)
+	return strings.HasPrefix(strings.ToLower(filepath.Clean(o.Path)), root)
 }
 
 func (a *App) hostsBackup() string { return filepath.Join(a.P.Root, "hosts.hyper-backup") }
