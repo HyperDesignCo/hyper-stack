@@ -339,6 +339,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return a.DBImport(ctx, root, in.Path, in.Fresh)
 		})
 	}))
+	s.updateRoutes(mux)
 	mux.HandleFunc("/api/mail", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
 	}))

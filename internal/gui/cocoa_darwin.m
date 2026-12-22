@@ -232,7 +232,7 @@ static void buildWindow(void) {
     [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *header = hstack(@[statusLabel, spacer, makeButton(@"Install...", @"install"), makeButton(@"Start all", @"startall"),
                                     makeButton(@"Stop all", @"stopall"), makeButton(@"Open www folder", @"www"),
-                                    makeButton(@"Mail inbox", @"mail")], 8);
+                                    makeButton(@"Mail inbox", @"mail"), makeButton(@"Check for updates", @"update")], 8);
     header.distribution = NSStackViewDistributionFill;
     buttons[@"install"].hidden = YES;
 
@@ -420,6 +420,7 @@ void hs_update(const char *json) {
         NSDictionary *o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
         if (![o isKindOfClass:[NSDictionary class]]) return;
         statusLabel.stringValue = o[@"status"] ?: @"";
+        if ([o[@"updateTitle"] isKindOfClass:[NSString class]]) buttons[@"update"].title = o[@"updateTitle"];
         buttons[@"install"].hidden = ![o[@"installVisible"] boolValue];
         BOOL all = [o[@"allEnabled"] boolValue];
         buttons[@"startall"].enabled = all;

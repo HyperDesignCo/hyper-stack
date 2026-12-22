@@ -161,6 +161,7 @@ Projects whose `hyper.json` has first-time `setup` commands you have not reviewe
 | `hyper mail` | Open the Mailpit inbox where every email the projects send lands |
 | `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again). Also `https_port`, `mysql_port`, `redis_port` (6379), `mail_smtp_port` (1025), `mail_ui_port` (8025) |
 | `hyper autostart [on\|off\|add\|remove]` | What starts by itself at sign-in (see above) |
+| `hyper update [--check]` | Install the newest Hyper Stack. The window also offers it by itself (**Update to vX**). Projects, databases and settings are kept |
 | `hyper self-install [--autostart] [--remove]` | Put hyper.exe on PATH, Start menu, optional login start |
 | `hyper move <folder>` | Move the whole install to another folder or drive (`--keep-old` keeps the old folder) |
 | `hyper uninstall [--purge]` | Remove certificate trust and hosts changes; `--purge` also deletes the runtime and databases |

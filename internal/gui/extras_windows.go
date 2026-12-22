@@ -5,11 +5,13 @@ package gui
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/tailscale/walk"
 	. "github.com/tailscale/walk/declarative" //nolint:staticcheck // the declarative UI reads best dot-imported
 
 	"github.com/hyperdesign/hyper-stack/internal/app"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 )
 
 // ---------------------------------------------------------------- sharing
@@ -169,4 +171,68 @@ func (w *window) snapshots() {
 	fixControlIDs(dlg.Handle())
 	load()
 	dlg.Run()
+}
+
+// ---------------------------------------------------------------- updates
+
+// checkUpdate asks GitHub (at most every few hours unless force) whether a
+// newer version exists, and shows the Update button if so.
+func (w *window) checkUpdate(force bool) {
+	go func() {
+		age := 6 * time.Hour
+		if force {
+			age = 0
+		}
+		in, err := update.Cached(context.Background(), age)
+		walk.App().Synchronize(func() {
+			if in.Current != "" {
+				v := "Version " + in.Current
+				if in.Dev {
+					v = "Development build " + in.Current
+				}
+				_ = w.lblVersion.SetText(v)
+			}
+			if err == nil && in.Available {
+				_ = w.btnUpdate.SetText("Update to " + in.Latest)
+				w.btnUpdate.SetVisible(true)
+			}
+			if !force {
+				return
+			}
+			switch {
+			case err != nil:
+				msgBox(w.mw, "Check for updates", err.Error(), walk.MsgBoxIconWarning)
+			case in.Available:
+				w.installUpdate()
+			case in.Dev:
+				msgBox(w.mw, "Check for updates", "This is a development build. The newest release is "+in.Latest+".", walk.MsgBoxIconInformation)
+			default:
+				msgBox(w.mw, "Check for updates", "You have the newest version ("+in.Current+").", walk.MsgBoxIconInformation)
+			}
+		})
+	}()
+	if !force {
+		go func() { // look again later: Hyper Stack often stays open for days
+			time.Sleep(6 * time.Hour)
+			if !w.quitting.Load() {
+				w.checkUpdate(false)
+			}
+		}()
+	}
+}
+
+func (w *window) installUpdate() {
+	in, err := update.Cached(context.Background(), 6*time.Hour)
+	if err != nil || !in.Available {
+		return
+	}
+	msg := "Install Hyper Stack " + in.Latest + "? You have " + in.Current + ".\n\n" +
+		"It is downloaded from GitHub and checked before it is installed. Your projects, databases and settings are kept, and your sites keep running.\n\n" +
+		"Hyper Stack closes and opens again by itself."
+	if msgBox(w.mw, "Update Hyper Stack", msg, walk.MsgBoxYesNo|walk.MsgBoxIconQuestion) != walk.DlgCmdYes {
+		return
+	}
+	w.runCtx("Update Hyper Stack to "+in.Latest, func(ctx context.Context, a *app.App) error {
+		return update.InstallNewest(ctx, a.Out)
+	})
 }
