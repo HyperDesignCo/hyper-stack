@@ -120,6 +120,24 @@ Old PHP versions are there for this. A project runs on the PHP it needs, and you
 
 `hyper php <version>` (or the PHP dropdown on the project card) saves the version in the project's `hyper.json`, keeps its other settings, and restarts it. `hyper php` alone shows what a project runs on. PHP 7.4, 8.0 and 8.1 are end-of-life and are meant for upgrades and old code, not new projects.
 
+### PHP settings and Xdebug
+
+**Settings** in the window (or the **PHP** card in the browser dashboard) changes the memory limit, largest upload, time limit and `max_input_vars` for every project, and restarts PHP. The web server's own upload limit follows. On the command line:
+
+```
+hyper php:config                               show the settings
+hyper php:config --memory 1024 --upload 256    change some of them (MB)
+hyper php:config --reset                       back to the original values
+```
+
+**Xdebug** (Windows only for now: the PHP used on macOS cannot load it) is downloaded from xdebug.org the first time you turn it on, and its checksum is verified:
+
+- `hyper php:config --xdebug trigger` debugs only the requests that ask for it, with an "Xdebug helper" browser extension or `?XDEBUG_TRIGGER=1` in the address. For an artisan command, set `XDEBUG_TRIGGER=1` in the terminal first.
+- `hyper php:config --xdebug always` debugs every request.
+- `hyper php:config --xdebug off` when you are done: Xdebug slows PHP down.
+
+Your editor listens on port 9003, the standard one (VS Code: the *PHP Debug* extension, **Listen for Xdebug**; PhpStorm: **Start Listening for PHP Debug Connections**).
+
 ### Database snapshots
 
 A snapshot is a saved copy of a project's database. Take one before a migration or an import, and go back to it in one step (**Snapshots...** on the project, or):
@@ -160,6 +178,7 @@ Projects whose `hyper.json` has first-time `setup` commands you have not reviewe
 | `hyper share [--stop]` | Give the project a temporary public address (see above) |
 | `hyper mail` | Open the Mailpit inbox where every email the projects send lands |
 | `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again). Also `https_port`, `mysql_port`, `redis_port` (6379), `mail_smtp_port` (1025), `mail_ui_port` (8025) |
+| `hyper php:config [--memory MB] [--upload MB] [--time s] [--vars n] [--xdebug off\|trigger\|always]` | PHP limits and Xdebug, for every project (see above) |
 | `hyper autostart [on\|off\|add\|remove]` | What starts by itself at sign-in (see above) |
 | `hyper update [--check]` | Install the newest Hyper Stack. The window also offers it by itself (**Update to vX**). Projects, databases and settings are kept |
 | `hyper self-install [--autostart] [--remove]` | Put hyper.exe on PATH, Start menu, optional login start |

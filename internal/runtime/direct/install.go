@@ -86,6 +86,11 @@ func (r *Runtime) FPMPort(version string, i int) int {
 	if major < 8 {
 		slot += 100 // 7.4 -> +140, so it never shares ports with 8.4
 	}
+	// Editors listen for Xdebug on 9003, which is also PHP 8.0's fourth worker.
+	// Its workers step aside while Xdebug is on.
+	if first := r.S.FPMBasePort + slot; r.S.PHP.XdebugOn() && first <= config.XdebugPort && config.XdebugPort < first+FPMWorkers {
+		slot += 200
+	}
 	return r.S.FPMBasePort + slot + i
 }
 
@@ -178,6 +183,12 @@ func (r *Runtime) EnsurePHP(ctx context.Context, version string, extra []string)
 			return rt.PHPInstall{}, err
 		}
 	}
+	if r.S.PHP.XdebugOn() {
+		// Offline, a project should still start: it just has no debugger yet.
+		if err := r.EnsureXdebug(ctx, version); err != nil {
+			r.Log("Xdebug for PHP %s is not ready: %v", version, err)
+		}
+	}
 	if err := r.writePHPIni(version, extra); err != nil {
 		return rt.PHPInstall{}, err
 	}
@@ -229,7 +240,11 @@ func (r *Runtime) writePHPIni(version string, extra []string) error {
 		return fmt.Errorf("PHP %s extension %q is not bundled with the official Windows build. "+
 			"Remove it from \"extensions\" in hyper.json or ask the platform team to add support", version, e)
 	}
+	xdebug := r.xdebugLoaded(version)
 	opcacheDir := filepath.Join(r.P.Run, "opcache", version)
+	if xdebug != "" {
+		opcacheDir += "-xdebug" // files compiled without Xdebug have no places to stop at
+	}
 	if err := os.MkdirAll(opcacheDir, 0o755); err != nil {
 		return err
 	}
@@ -239,6 +254,9 @@ func (r *Runtime) writePHPIni(version string, extra []string) error {
 		"CABundle":   r.caBundle(),
 		"Extensions": enable,
 		"OpcacheDir": filepath.ToSlash(opcacheDir),
+		"PHP":        r.S.PHP,
+		"Xdebug":     filepath.ToSlash(xdebug),
+		"XdebugPort": config.XdebugPort,
 		"Static":     isMac(), // a static PHP has its extensions built in
 	})
 	if err != nil {

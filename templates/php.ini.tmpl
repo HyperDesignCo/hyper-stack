@@ -1,11 +1,11 @@
 ; Managed by Hyper Stack. Regenerated on every hyper install.
-; TODO: confirm with production
+; Change these values in Hyper Stack (Settings), or with: hyper php:config
 [PHP]
-memory_limit = 512M
-upload_max_filesize = 64M
-post_max_size = 64M
-max_execution_time = 120
-max_input_vars = 5000
+memory_limit = {{.PHP.MemoryMB}}M
+upload_max_filesize = {{.PHP.UploadMB}}M
+post_max_size = {{.PHP.PostMB}}M
+max_execution_time = {{.PHP.MaxSeconds}}
+max_input_vars = {{.PHP.MaxInputVars}}
 date.timezone = UTC
 display_errors = On
 error_reporting = E_ALL
@@ -20,6 +20,7 @@ openssl.cafile = "{{.CABundle}}"
 {{range .Extensions}}extension={{.}}
 {{end}}
 {{if not .Static}}zend_extension=opcache
+{{end}}{{if .Xdebug}}zend_extension="{{.Xdebug}}"
 {{end}}
 [opcache]
 ; Windows names OPcache's shared memory per PHP build, so a second PHP of the same
@@ -30,3 +31,12 @@ opcache.file_cache_fallback = 1
 opcache.enable = 1
 opcache.validate_timestamps = 1
 opcache.revalidate_freq = 1
+{{if .Xdebug}}
+[xdebug]
+xdebug.mode = debug,develop
+xdebug.client_host = 127.0.0.1
+xdebug.client_port = {{.XdebugPort}}
+xdebug.start_with_request = {{if eq .PHP.Xdebug "always"}}yes{{else}}trigger{{end}}
+; Quiet when no editor is listening (it would print a warning on every artisan command).
+xdebug.log_level = 0
+{{end}}

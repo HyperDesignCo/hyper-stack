@@ -126,6 +126,19 @@ jobs:
           ./hyper php 8.3 blog
           /usr/bin/curl -sS https://blog.test:8443/ | grep -q "PHP 8.3"
 
+      - name: Change the PHP settings
+        run: |
+          echo '<?php echo ini_get("memory_limit"), "|", ini_get("upload_max_filesize"), "|", strlen(file_get_contents("php://input"));' > "$HS/www/blog/limits.php"
+          head -c 90000000 /dev/zero > big.bin   # over the 64 MB the install starts with
+          before=$(/usr/bin/curl -sS -o /dev/null -w "%{http_code}" --data-binary @big.bin https://blog.test:8443/limits.php) || true
+          echo "before: HTTP $before"
+          [ "$before" != 200 ]
+          ./hyper php:config --memory 700 --upload 100
+          /usr/bin/curl -sS --data-binary @big.bin https://blog.test:8443/limits.php | tee limits.txt
+          grep -q "700M|100M|90000000" limits.txt
+          if ./hyper php:config --xdebug always 2> err.txt; then echo "Xdebug was accepted"; exit 1; fi
+          grep -q "not available on macOS" err.txt
+
       - name: A PHP that does not exist on macOS is refused clearly
         run: |
           if ./hyper php 7.4 blog 2> err.txt; then echo "7.4 was accepted"; exit 1; fi

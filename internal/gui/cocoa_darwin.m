@@ -279,7 +279,7 @@ static void buildWindow(void) {
     loginCheck = makeCheck(@"Start Hyper Stack when I sign in", @"login");
     NSScrollView *setScroll = makeText(&settingsText);
     grow(setScroll);
-    NSStackView *settings = vstack(@[loginCheck, setScroll, makeLabel(@"To change ports run: hyper config set http_port 8080 (or https_port, mysql_port), then restart the services.")], 8);
+    NSStackView *settings = vstack(@[loginCheck, setScroll, makeButton(@"PHP settings...", @"phpsettings"), makeLabel(@"To change ports run: hyper config set http_port 8080 (or https_port, mysql_port), then restart the services.")], 8);
 
     NSTabView *tabs = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 900, 400)];
     NSArray *pairs = @[@[@"Projects", projects], @[@"Services", svcs], @[@"Health check", health], @[@"Logs", logs], @[@"Settings", settings]];
@@ -581,6 +581,42 @@ int hs_snapshot_dialog(const char *title, const char *msg, const char *items, ch
         }
     });
     return result;
+}
+
+int hs_php_dialog(int *vals) {
+    __block int accepted = 0;
+    onMain(^{
+        NSAlert *a = [NSAlert new];
+        a.messageText = @"PHP settings";
+        a.informativeText = @"For every project. Saving restarts PHP, which takes a few seconds.";
+        NSArray *names = @[@"Memory limit (MB)", @"Largest upload (MB)", @"Time limit (seconds, 0 for none)", @"Form fields (max_input_vars)"];
+        NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 340, 124)];
+        NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
+        for (int i = 0; i < 4; i++) {
+            CGFloat y = 96 - i * 32;
+            NSTextField *l = [NSTextField labelWithString:names[i]];
+            l.frame = NSMakeRect(0, y + 2, 220, 20);
+            NSTextField *f = [NSTextField textFieldWithString:[NSString stringWithFormat:@"%d", vals[i]]];
+            f.frame = NSMakeRect(230, y, 110, 24);
+            [acc addSubview:l];
+            [acc addSubview:f];
+            [fields addObject:f];
+        }
+        a.accessoryView = acc;
+        [a addButtonWithTitle:@"Save"];
+        [a addButtonWithTitle:@"Cancel"];
+        [NSApp activateIgnoringOtherApps:YES];
+        if ([a runModal] == NSAlertFirstButtonReturn) {
+            accepted = 1;
+            // Anything that is not a whole number becomes -1, which Go refuses with a message.
+            for (int i = 0; i < 4; i++) {
+                NSScanner *sc = [NSScanner scannerWithString:fields[i].stringValue];
+                int n;
+                vals[i] = [sc scanInt:&n] && sc.isAtEnd ? n : -1;
+            }
+        }
+    });
+    return accepted;
 }
 
 int hs_install_dialog(const char *dir, int dirEditable, int httpPort, int httpsPort, int mysqlPort, char **outDir, int *outPorts) {

@@ -4,6 +4,7 @@ package caddy
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"text/template"
 )
 
@@ -19,6 +20,7 @@ type Site struct {
 	LogDir    string
 	HTTPPort  int // zero means 80
 	HTTPSPort int // zero means 443
+	MaxBodyMB int // largest request; zero means 72
 }
 
 // The hidden-file rule uses two matchers because Go's regular expressions have
@@ -29,7 +31,7 @@ https://{{.Domain}}:{{.HTTPSPort}}{{range .Aliases}}, https://{{.}}:{{$.HTTPSPor
     root * "{{.WebRoot}}"
     encode gzip
     request_body {
-        max_size 64MB
+        max_size {{.MaxBodyMB}}MiB
     }
     @hidden {
         path_regexp ^/\.
@@ -48,6 +50,13 @@ http://{{.Domain}}:{{.HTTPPort}} {
 }
 `
 
+var bodyLimit = regexp.MustCompile(`(?m)^(\s*max_size )\S+$`)
+
+// SetMaxBody changes the largest request in an already rendered site file.
+func SetMaxBody(conf string, mb int) string {
+	return bodyLimit.ReplaceAllString(conf, fmt.Sprintf("${1}%dMiB", mb))
+}
+
 var tmpl = template.Must(template.New("site").Parse(siteTmpl))
 
 // Render returns the Caddyfile block for s.
@@ -60,6 +69,9 @@ func Render(s Site) (string, error) {
 	}
 	if s.HTTPSPort == 0 {
 		s.HTTPSPort = 443
+	}
+	if s.MaxBodyMB == 0 {
+		s.MaxBodyMB = 72
 	}
 	for name, v := range map[string]string{"Domain": s.Domain, "WebRoot": s.WebRoot, "FPMAddr": s.FPMAddr, "CertFile": s.CertFile, "KeyFile": s.KeyFile, "LogDir": s.LogDir} {
 		if v == "" {

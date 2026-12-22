@@ -43,8 +43,6 @@ server {
     access_log "{{.LogDir}}/{{.Domain}}.access.log";
     error_log "{{.LogDir}}/{{.Domain}}.error.log";
 
-    client_max_body_size 64M;
-
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }

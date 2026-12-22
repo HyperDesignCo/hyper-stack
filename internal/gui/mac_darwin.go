@@ -436,6 +436,8 @@ func (w *macWindow) handle(name, arg string) {
 		}
 	case "snapshots":
 		w.snapshots()
+	case "phpsettings":
+		w.phpSettings()
 	case "update":
 		w.updateNow()
 	case "check":
@@ -579,6 +581,27 @@ func (w *macWindow) install() {
 	}
 	p := app.Ports{HTTP: int(ports[0]), HTTPS: int(ports[1]), MySQL: int(ports[2])}
 	w.run("Install Hyper Stack", func(ctx context.Context, a *app.App) error { return a.InstallTo(ctx, chosen, p) })
+}
+
+// phpSettings edits PHP's limits.
+func (w *macWindow) phpSettings() {
+	w.mu.Lock()
+	installed, s := w.state.Installed, w.state.Settings.PHP
+	w.mu.Unlock()
+	if !installed {
+		alert("PHP settings", "Install Hyper Stack first.", false)
+		return
+	}
+	v := [4]C.int{C.int(s.MemoryMB), C.int(s.UploadMB), C.int(s.MaxSeconds), C.int(s.MaxInputVars)}
+	if C.hs_php_dialog(&v[0]) == 0 {
+		return
+	}
+	s.MemoryMB, s.UploadMB, s.MaxSeconds, s.MaxInputVars = int(v[0]), int(v[1]), int(v[2]), int(v[3])
+	if err := s.Validate(); err != nil {
+		alert("PHP settings", err.Error(), true)
+		return
+	}
+	w.run("Change the PHP settings", func(ctx context.Context, a *app.App) error { return a.SetPHPSettings(ctx, s) })
 }
 
 func (w *macWindow) share() {

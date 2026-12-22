@@ -26,6 +26,7 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/tray"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 )
 
 // Available reports whether the native window exists on this platform.
@@ -187,6 +188,7 @@ type window struct {
 	btnShare, btnCopyShare, btnSnaps               *walk.PushButton
 	btnUpdate                                      *walk.PushButton
 	lblVersion                                     *walk.Label
+	php                                            phpForm
 	selected                                       string
 	shownPHP, shownLogs                            []string
 	ignoreToggle                                   bool
@@ -285,6 +287,7 @@ func (w *window) build() error {
 					{Title: "Settings", Layout: VBox{}, Children: []Widget{
 						CheckBox{AssignTo: &w.chkLogin, Text: "Start Hyper Stack when I sign in to Windows", OnClicked: w.toggleLogin},
 						TextEdit{AssignTo: &w.setInfo, ReadOnly: true, VScroll: true},
+						w.phpSettingsBox(),
 						Label{Text: "To change ports, run: hyper config set http_port 8080  (or https_port, mysql_port, redis_port, mail_smtp_port, mail_ui_port), then restart the services."},
 						Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
 							Label{AssignTo: &w.lblVersion, Text: "Version"},
@@ -480,6 +483,8 @@ func (w *window) apply(st app.State) {
 		_ = w.status.SetText(fmt.Sprintf("Everything is stopped. Projects live in %s", st.WWW))
 	}
 	w.btnInstall.SetVisible(!st.Installed)
+	in, known := update.Known()
+	w.btnUpdate.SetVisible(known && in.Available)
 	w.btnUpAll.SetEnabled(st.Installed)
 	w.btnStopAll.SetEnabled(st.Installed)
 	if !slices.Equal(w.shownPHP, st.PHPVersions) {
@@ -490,6 +495,7 @@ func (w *window) apply(st app.State) {
 	w.chkLogin.SetChecked(st.LoginStart)
 	w.ignoreToggle = false
 	_ = w.setInfo.SetText(settingsText(st))
+	w.php.show(st)
 	if !slices.Equal(w.shownLogs, st.LogFiles) {
 		_ = w.logBox.SetModel(st.LogFiles)
 		w.shownLogs = st.LogFiles

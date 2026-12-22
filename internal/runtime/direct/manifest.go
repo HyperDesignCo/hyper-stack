@@ -84,6 +84,30 @@ func legacyPHP(minor string) (Artifact, bool) {
 	return Artifact{Name: "php-" + minor, URL: phpArchives + b.file, Algo: download.SHA256, Checksum: b.sha256}, true
 }
 
+// XdebugVersion is the Xdebug installed for PHP 8; PHP 7.4 gets the last one
+// that supports it.
+const XdebugVersion = "3.5.3"
+
+// xdebugBuilds are the official Windows builds (64-bit, not thread safe, as our
+// PHP is). The checksums are the ones xdebug.org lists on its download page.
+var xdebugBuilds = map[string]struct{ file, sha256 string }{
+	"7.4": {"php_xdebug-3.1.6-7.4-vc15-nts-x86_64.dll", "704a27985094e71803ab5dd2e75099d860d9fdb1de623013f567219c3d780721"},
+	"8.0": {"php_xdebug-" + XdebugVersion + "-8.0-nts-vs16-x86_64.dll", "a3ffd4d5b1f9ca0766b1f3ed321246808a51ce4ba49dc32ae195bfafc4d4d9a2"},
+	"8.1": {"php_xdebug-" + XdebugVersion + "-8.1-nts-vs16-x86_64.dll", "15bb3abcd0755af8378550793bcf7603636add31dc4a04d24bfd2a1f764399b4"},
+	"8.2": {"php_xdebug-" + XdebugVersion + "-8.2-nts-vs16-x86_64.dll", "b449eda7eeefc80c651fac334582c5f0877cd72cfe55fc1c5f0f98bf6a4edb94"},
+	"8.3": {"php_xdebug-" + XdebugVersion + "-8.3-nts-vs16-x86_64.dll", "4c80487592484c36d21a7006a53738dfc07884fc6867720ddc5c11559371cdce"},
+	"8.4": {"php_xdebug-" + XdebugVersion + "-8.4-nts-vs17-x86_64.dll", "a94d4fcfe4086a300b2decaf7c04e59f4981aa5e56992d48b55c5e49dfd9b9ee"},
+}
+
+// XdebugWindows returns the Xdebug build for a PHP version.
+func XdebugWindows(version string) (Artifact, bool) {
+	b, ok := xdebugBuilds[version]
+	if !ok {
+		return Artifact{}, false
+	}
+	return Artifact{Name: "xdebug for PHP " + version, URL: "https://xdebug.org/files/" + b.file, Algo: download.SHA256, Checksum: b.sha256}, true
+}
+
 func phpFromReleases(body []byte, minor string) (Artifact, error) {
 	var feed map[string]json.RawMessage
 	if err := json.Unmarshal(body, &feed); err != nil {
