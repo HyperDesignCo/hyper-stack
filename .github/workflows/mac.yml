@@ -8,8 +8,6 @@ on:
       version:
         type: string
         required: true
-  push:
-    branches: [self-update]
 
 jobs:
   build:
