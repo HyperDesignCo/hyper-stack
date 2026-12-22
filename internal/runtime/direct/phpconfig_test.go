@@ -20,7 +20,7 @@ func renderIni(t *testing.T, s config.PHPSettings, xdebug string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out
+	return strings.ReplaceAll(out, "\r\n", "\n") // a Windows checkout has CRLF templates
 }
 
 func TestIniCarriesTheSettings(t *testing.T) {
