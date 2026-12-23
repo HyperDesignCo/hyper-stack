@@ -40,7 +40,7 @@ type SiteInfo struct {
 	Root       string           `json:"root"`
 	PHP        string           `json:"php"`
 	Database   string           `json:"database"`
-	Online     bool             `json:"online"` // vhost registered and nginx serving
+	Online     bool             `json:"online"` // vhost registered, nginx and its PHP running
 	RootExists bool             `json:"root_exists"`
 	SetupDone  bool             `json:"setup_done"`
 	Workers    []WorkerInfo     `json:"workers"`
@@ -99,7 +99,7 @@ func (a *App) State(ctx context.Context) State {
 		}
 	}
 	svcs = append(svcs, a.installedExtras()...)
-	nginxUp := false
+	up := map[rt.Service]bool{}
 	for _, s := range svcs {
 		if info, err := a.RT.ServiceStatus(ctx, s); err == nil {
 			name := string(s)
@@ -108,10 +108,7 @@ func (a *App) State(ctx context.Context) State {
 			}
 			st.Services = append(st.Services, ServiceInfo{Name: name, Running: info.Running, Port: info.Port, PID: info.PID})
 			if info.Running {
-				st.AnyRunning = true
-			}
-			if s == rt.Nginx && info.Running {
-				nginxUp = true
+				st.AnyRunning, up[s] = true, true
 			}
 		}
 	}
@@ -122,7 +119,8 @@ func (a *App) State(ctx context.Context) State {
 			Autostart: a.IsProjectAutostart(s.Root)}
 		_, err := os.Stat(s.Root)
 		si.RootExists = err == nil
-		si.Online = nginxUp && a.RT.SiteRegistered(s.Name)
+		// Without its PHP the web server only answers "502 Bad Gateway".
+		si.Online = up[rt.Nginx] && up[direct.PHPService(s.PHP)] && a.RT.SiteRegistered(s.Name)
 		if a.sharing(s) {
 			si.ShareURL = "https://" + s.ShareHost
 		}
