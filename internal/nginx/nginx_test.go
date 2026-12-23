@@ -50,3 +50,28 @@ func TestAliasesAreServedOverHTTPS(t *testing.T) {
 		t.Fatal("only the HTTPS server gets the alias")
 	}
 }
+
+func TestSetAccess(t *testing.T) {
+	conf, err := Render(Site{Domain: "a.test", Root: "C:/w/a", FPMAddr: "php83", CertFile: "c", KeyFile: "k", LogDir: "l", HTTPPort: 80, HTTPSPort: 443})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := "allow 127.0.0.1;\n    deny all;"
+	local := SetAccess(conf, false, false)
+	if !strings.Contains(local, "listen 127.0.0.1:80;") || !strings.Contains(local, "listen 127.0.0.1:443 ssl;") || strings.Contains(local, guard) {
+		t.Errorf("local:\n%s", local)
+	}
+	if got := SetAccess(local, true, false); got != conf {
+		t.Errorf("opening must give the original file back:\n%s", got)
+	}
+	private := SetAccess(conf, true, true)
+	if !strings.Contains(private, "listen 443 ssl;") || strings.Count(private, guard) != 1 {
+		t.Errorf("private:\n%s", private)
+	}
+	for _, lan := range []bool{true, false} {
+		once := SetAccess(private, lan, true)
+		if SetAccess(once, lan, true) != once || strings.Count(once, guard) != 1 {
+			t.Errorf("lan=%v: not stable:\n%s", lan, once)
+		}
+	}
+}

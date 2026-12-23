@@ -139,6 +139,21 @@ jobs:
           if ./hyper php:config --xdebug always 2> err.txt; then echo "Xdebug was accepted"; exit 1; fi
           grep -q "not available on macOS" err.txt
 
+      - name: Other devices cannot open the sites
+        run: |
+          ip=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
+          code() { /usr/bin/curl -sSk -m 10 -o /dev/null -w "%{http_code}" --resolve "$1:8443:$2" "https://$1:8443/" || true; }
+          [ "$(code blog.test 127.0.0.1)" = 200 ]
+          [ "$(code blog.test "$ip")" = 000 ]
+          [ "$(code phpmyadmin.test "$ip")" = 000 ]
+          ./hyper lan on
+          [ "$(code blog.test "$ip")" = 200 ]
+          [ "$(code phpmyadmin.test "$ip")" = 000 ]
+          [ "$(code phpmyadmin.test 127.0.0.1)" = 200 ]
+          ./hyper lan off
+          [ "$(code blog.test "$ip")" = 000 ]
+          [ "$(code blog.test 127.0.0.1)" = 200 ]
+
       - name: A PHP that does not exist on macOS is refused clearly
         run: |
           if ./hyper php 7.4 blog 2> err.txt; then echo "7.4 was accepted"; exit 1; fi

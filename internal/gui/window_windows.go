@@ -179,7 +179,7 @@ type window struct {
 	btnStart, btnStop, btnOpen, btnPMA, btnImport  *walk.PushButton
 	btnFolder, btnForget, btnPHP, btnCheck, btnFix *walk.PushButton
 	phpBox, logBox                                 *walk.ComboBox
-	chkSiteAuto, chkLogin                          *walk.CheckBox
+	chkSiteAuto, chkLogin, chkLAN                          *walk.CheckBox
 	setInfo                                        *walk.TextEdit
 	lastJobStatus                                  string
 	lastLog                                        string
@@ -286,6 +286,7 @@ func (w *window) build() error {
 					}},
 					{Title: "Settings", Layout: VBox{}, Children: []Widget{
 						CheckBox{AssignTo: &w.chkLogin, Text: "Start Hyper Stack when I sign in to Windows", OnClicked: w.toggleLogin},
+						CheckBox{AssignTo: &w.chkLAN, Text: "Let other devices on my network open my projects (phpMyAdmin always stays on this computer)", OnClicked: w.toggleLAN},
 						TextEdit{AssignTo: &w.setInfo, ReadOnly: true, VScroll: true},
 						w.phpSettingsBox(),
 						Label{Text: "To change ports, run: hyper config set http_port 8080  (or https_port, mysql_port, redis_port, mail_smtp_port, mail_ui_port), then restart the services."},
@@ -493,6 +494,8 @@ func (w *window) apply(st app.State) {
 	}
 	w.ignoreToggle = true
 	w.chkLogin.SetChecked(st.LoginStart)
+	w.chkLAN.SetChecked(st.Settings.LANSites)
+	w.chkLAN.SetEnabled(st.Installed)
 	w.ignoreToggle = false
 	_ = w.setInfo.SetText(settingsText(st))
 	w.php.show(st)
@@ -832,6 +835,14 @@ func (w *window) toggleLogin() {
 		msgBox(w.mw, "Hyper Stack", err.Error(), walk.MsgBoxIconWarning)
 	}
 	w.refresh()
+}
+
+func (w *window) toggleLAN() {
+	if w.ignoreToggle {
+		return
+	}
+	on := w.chkLAN.Checked()
+	w.runCtx("Change who can open the projects", func(ctx context.Context, a *app.App) error { return a.SetLANSites(ctx, on) })
 }
 
 func (w *window) check() {

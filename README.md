@@ -138,6 +138,12 @@ hyper php:config --reset                       back to the original values
 
 Your editor listens on port 9003, the standard one (VS Code: the *PHP Debug* extension, **Listen for Xdebug**; PhpStorm: **Start Listening for PHP Debug Connections**).
 
+### Who can open your projects
+
+Only this computer. Other devices on the network get no answer, whatever the firewall allows. To test from a phone or another computer on a network you trust, tick **Let other devices on my network open my projects** in **Settings**, or run `hyper lan on` (`hyper lan off` to close it again). The other device also needs the project's name to lead to this computer (a line in its hosts file or a DNS entry). phpMyAdmin signs in without a password, so it never answers other devices. To show a project to someone elsewhere, use **Share** instead.
+
+Versions up to 0.9.1 answered the whole network, phpMyAdmin included. Updating closes this.
+
 ### Database snapshots
 
 A snapshot is a saved copy of a project's database. Take one before a migration or an import, and go back to it in one step (**Snapshots...** on the project, or):
@@ -178,6 +184,7 @@ Projects whose `hyper.json` has first-time `setup` commands you have not reviewe
 | `hyper share [--stop]` | Give the project a temporary public address (see above) |
 | `hyper mail` | Open the Mailpit inbox where every email the projects send lands |
 | `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again). Also `https_port`, `mysql_port`, `redis_port` (6379), `mail_smtp_port` (1025), `mail_ui_port` (8025) |
+| `hyper lan [on\|off]` | Whether other devices on the network can open the projects (off by default) |
 | `hyper php:config [--memory MB] [--upload MB] [--time s] [--vars n] [--xdebug off\|trigger\|always]` | PHP limits and Xdebug, for every project (see above) |
 | `hyper autostart [on\|off\|add\|remove]` | What starts by itself at sign-in (see above) |
 | `hyper update [--check]` | Install the newest Hyper Stack. The window also offers it by itself (**Update to vX**). Projects, databases and settings are kept |

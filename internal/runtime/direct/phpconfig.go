@@ -13,14 +13,14 @@ import (
 var oldBodyLimit = regexp.MustCompile(`(?m)^[ \t]*client_max_body_size [^;\n]*;\r?\n`)
 
 // rewriteSites applies change to every site file of the web server.
-func (r *Runtime) rewriteSites(change func(string) string) error {
+func (r *Runtime) rewriteSites(change func(name, conf string) string) error {
 	files, _ := filepath.Glob(filepath.Join(r.webSitesDir(), "*"+r.webSiteExt()))
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			return err
 		}
-		if next := change(string(b)); next != string(b) {
+		if next := change(strings.TrimSuffix(filepath.Base(f), r.webSiteExt()), string(b)); next != string(b) {
 			if err := os.WriteFile(f, []byte(next), 0o644); err != nil { //nolint:gosec // config inside our own data directory
 				return err
 			}

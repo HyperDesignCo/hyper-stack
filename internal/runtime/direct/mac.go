@@ -191,8 +191,10 @@ func (r *Runtime) writeCaddyConf() error {
 			return err
 		}
 	}
-	// The upload limit is written in every site file.
-	if err := r.rewriteSites(func(conf string) string { return caddy.SetMaxBody(conf, r.S.PHP.PostMB()) }); err != nil {
+	// The upload limit and who may connect are written in every site file.
+	if err := r.rewriteSites(func(name, conf string) string {
+		return r.webAccess(name, caddy.SetMaxBody(conf, r.S.PHP.PostMB()))
+	}); err != nil {
 		return err
 	}
 	main := caddy.Main(r.webSitesDir(), r.S.HTTPPort, r.S.HTTPSPort, caddyAdmin)

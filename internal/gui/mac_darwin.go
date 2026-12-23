@@ -186,7 +186,7 @@ func (w *macWindow) refresh() {
 		st.DataDir, st.WWW, st.Settings.HTTPPort, st.Settings.HTTPSPort, st.Settings.MySQLPort, st.PMAURL,
 		st.MailURL, st.Settings.MailSMTP, st.Settings.RedisPort, st.HostsWrite)
 	out, _ := json.Marshal(map[string]any{
-		"status": status, "installVisible": !st.Installed, "allEnabled": st.Installed, "loginOn": st.LoginStart,
+		"status": status, "installVisible": !st.Installed, "allEnabled": st.Installed, "loginOn": st.LoginStart, "lanOn": st.Settings.LANSites,
 		"settings": set, "php": st.PHPVersions, "logs": st.LogFiles, "sites": sites, "services": services,
 		"updateTitle": updateTitle(),
 	})
@@ -436,6 +436,8 @@ func (w *macWindow) handle(name, arg string) {
 		}
 	case "snapshots":
 		w.snapshots()
+	case "lan":
+		w.run("Change who can open the projects", func(ctx context.Context, a *app.App) error { return a.SetLANSites(ctx, arg == "1") })
 	case "phpsettings":
 		w.phpSettings()
 	case "update":

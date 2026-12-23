@@ -58,7 +58,7 @@ static NSArray<NSString *> *siteNames;
 static NSString *selectedName;
 static NSMutableDictionary<NSString *, NSButton *> *buttons;
 static NSPopUpButton *phpPop, *logPop;
-static NSButton *siteAuto, *loginCheck;
+static NSButton *siteAuto, *loginCheck, *lanCheck;
 static NSArray<NSString *> *shownPHP, *shownLogs;
 static NSStatusItem *statusItem;
 static HSCtl *ctl;
@@ -279,7 +279,8 @@ static void buildWindow(void) {
     loginCheck = makeCheck(@"Start Hyper Stack when I sign in", @"login");
     NSScrollView *setScroll = makeText(&settingsText);
     grow(setScroll);
-    NSStackView *settings = vstack(@[loginCheck, setScroll, makeButton(@"PHP settings...", @"phpsettings"), makeLabel(@"To change ports run: hyper config set http_port 8080 (or https_port, mysql_port), then restart the services.")], 8);
+    lanCheck = makeCheck(@"Let other devices on my network open my projects (phpMyAdmin always stays on this Mac)", @"lan");
+    NSStackView *settings = vstack(@[loginCheck, lanCheck, setScroll, makeButton(@"PHP settings...", @"phpsettings"), makeLabel(@"To change ports run: hyper config set http_port 8080 (or https_port, mysql_port), then restart the services.")], 8);
 
     NSTabView *tabs = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 900, 400)];
     NSArray *pairs = @[@[@"Projects", projects], @[@"Services", svcs], @[@"Health check", health], @[@"Logs", logs], @[@"Settings", settings]];
@@ -425,6 +426,8 @@ void hs_update(const char *json) {
         BOOL all = [o[@"allEnabled"] boolValue];
         buttons[@"startall"].enabled = all;
         buttons[@"stopall"].enabled = all;
+        lanCheck.state = [o[@"lanOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+        lanCheck.enabled = [o[@"allEnabled"] boolValue];
         loginCheck.state = [o[@"loginOn"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
         settingsText.string = o[@"settings"] ?: @"";
         fillPopup(phpPop, list(o[@"php"]), &shownPHP);

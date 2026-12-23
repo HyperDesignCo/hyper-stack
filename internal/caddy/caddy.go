@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"strings"
 	"text/template"
 )
 
@@ -91,4 +92,20 @@ func Render(s Site) (string, error) {
 func Main(sitesDir string, httpPort, httpsPort int, admin string) string {
 	return fmt.Sprintf("{\n    admin %s\n    auto_https off\n    http_port %d\n    https_port %d\n}\n\nimport \"%s/*.caddy\"\n",
 		admin, httpPort, httpsPort, sitesDir)
+}
+
+var tlsLine = regexp.MustCompile(`(?m)^[ \t]*tls .*\n`)
+
+const localGuard = "    @network not remote_ip 127.0.0.0/8 ::1\n    abort @network\n"
+
+// SetAccess decides who gets an answer from an already rendered site: only this
+// computer, or with lan every network. Binding to 127.0.0.1 instead is not
+// possible: macOS lets an ordinary user have ports 80 and 443 only on all
+// addresses.
+func SetAccess(conf string, lan bool) string {
+	conf = strings.ReplaceAll(conf, localGuard, "")
+	if at := tlsLine.FindStringIndex(conf); !lan && at != nil {
+		conf = conf[:at[1]] + localGuard + conf[at[1]:]
+	}
+	return conf
 }

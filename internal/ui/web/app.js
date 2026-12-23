@@ -241,6 +241,12 @@ function renderPHP() {
   shownPHP = key;
   for (const k in saved) $("#php").elements[k].value = saved[k];
 }
+function renderNetwork() {
+  const box = $("#lan-sites");
+  box.closest(".card").hidden = !state.installed;
+  box.checked = !!state.settings.lan_sites;
+  box.disabled = busy;
+}
 function renderStartup() {
   const box = $("#login-autostart");
   if (document.activeElement !== box) box.checked = !!state.login_autostart;
@@ -261,6 +267,7 @@ function render() {
   renderLogs();
   renderPorts();
   renderPHP();
+  renderNetwork();
 }
 
 /* ---------- data ---------- */
@@ -538,6 +545,7 @@ $("#btn-fix").onclick = () => start("/api/doctor-fix", {});
 $("#btn-log").onclick = () => showLogs($("#log-file").value);
 $("#log-file").onchange = () => showLogs($("#log-file").value);
 $("#job-close").onclick = () => ($("#job").hidden = true);
+$("#lan-sites").onchange = (ev) => start("/api/network", { enabled: ev.target.checked });
 $("#php").onsubmit = (ev) => {
   ev.preventDefault();
   const f = ev.target.elements, body = { xdebug: f.xdebug.value };

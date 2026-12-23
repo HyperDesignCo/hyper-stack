@@ -83,6 +83,11 @@
       <p class="muted" id="xdebug-note">Your editor listens for Xdebug on port 9003. Turn it off when you are done: it slows PHP down.</p>
     </div>
     <div class="card">
+      <h2>Network</h2>
+      <label class="switch"><input type="checkbox" id="lan-sites"><span>Let other devices on my network open my projects</span></label>
+      <p class="muted">Off: only this computer can open them. phpMyAdmin always stays on this computer. Turn this on only on a network you trust.</p>
+    </div>
+    <div class="card">
       <h2>Ports</h2>
       <p class="muted">Change these only if another program (for example Laragon) already uses 80, 443 or 3306. Stop all services, then start a project to apply.</p>
       <form id="ports" class="ports">
