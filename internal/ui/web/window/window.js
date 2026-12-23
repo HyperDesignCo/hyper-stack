@@ -116,7 +116,8 @@ function draw() {
   }));
 
   const q = $("find").value.trim().toLowerCase();
-  const found = sites.filter((s) => (s.name + " " + host(s)).toLowerCase().includes(q));
+  // Without the ending: every address has the same one (.test).
+  const found = sites.filter((s) => (s.name + " " + host(s).replace(/\.[^.]*$/, "")).toLowerCase().includes(q));
   $("none").hidden = found.length > 0 || sites.length === 0;
   $("list").replaceChildren(...found.map((s) => h("button", { class: "item", "data-key": "pick " + s.name, "aria-current": s.name === mark ? "true" : null, onclick: () => pick(s.name) },
     dot(status(s)[0]), h("span", { class: "name", title: s.name }, s.name), h("span", { class: "sub" }, "PHP " + s.php))));
