@@ -128,7 +128,7 @@ function drawAll() {
     : "Open All other tools to choose a folder and install it.";
 
   $("first").hidden = !state.installed || sites.length > 0;
-  $("plus").disabled = !state.installed;
+  $("plus").hidden = !state.installed || sites.length === 0;
 
   $("services").hidden = !state.installed;
   $("services").replaceChildren(...services(state).map((s) =>
@@ -163,9 +163,8 @@ function go(root, page) {
   $("project").hidden = !root;
   $("settings").hidden = page !== "settings";
   $("add").hidden = page !== "add";
-  current($("home"), !root && !page);
+  current($("home"), !root && page !== "settings"); // adding a project starts from the home page
   current($("gear"), page === "settings");
-  current($("plus"), page === "add");
   $("main").scrollTop = 0;
   Project.open(root);
   if (page === "settings") Settings.open();

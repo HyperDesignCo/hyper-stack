@@ -22,7 +22,6 @@
   <div id="list"></div>
   <p id="none" hidden>No project has that name.</p>
   <div class="foot">
-    <button id="plus" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a project</button>
     <button id="mail" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 7l9 7 9-7"/></svg>Mail inbox</button>
     <button id="gear" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"/></svg><span class="name">Settings</span><span id="update-mark" class="sub" hidden>Update</span></button>
     <button id="full" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>All other tools</button>
@@ -32,12 +31,12 @@
 <div id="overview">
   <header>
     <h1 id="title">Loading...</h1>
-    <div class="acts"><button id="stopall" class="btn" disabled>Stop all</button><button id="startall" class="btn main" disabled>Start all</button></div>
+    <div class="acts"><button id="plus" class="btn">Add project</button><button id="stopall" class="btn" disabled>Stop all</button><button id="startall" class="btn main" disabled>Start all</button></div>
   </header>
   <div id="warning" hidden><span id="warning-text"></span><button id="warning-go" class="btn small">Show</button></div>
   <section id="services" aria-label="Services" hidden></section>
   <p id="empty" hidden></p>
-  <button id="first" class="btn main" hidden>Add a project</button>
+  <button id="first" class="btn main" hidden>Add project</button>
   <div class="scroll"><table id="table" hidden>
     <thead><tr><th scope="col">Project</th><th scope="col">PHP</th><th scope="col">Status</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
     <tbody id="rows"></tbody>
