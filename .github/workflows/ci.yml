@@ -232,6 +232,10 @@ jobs:
           sleep 3
           tail -2 "$HS/logs/blog-worker-queue.log"
           grep -q "^8.3.* queue:listen" "$HS/logs/blog-worker-queue.log"
+          ./hyper php 8.1 blog   # the worker moves to the new version too
+          sleep 3
+          tail -1 "$HS/logs/blog-worker-queue.log" | grep -q "^8.1"
+          ./hyper php 8.3 blog
           (cd "$blog" && "$GITHUB_WORKSPACE/hyper" down)
           sleep 1
           if pgrep -f "artisan queue:listen"; then echo "the worker is still running"; exit 1; fi

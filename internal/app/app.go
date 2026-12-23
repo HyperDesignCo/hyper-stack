@@ -370,6 +370,11 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	}
 
 	prev, _ := a.loadSite(cfg.Name)
+	if prev.PHP != cfg.PHP { // running workers would stay on the old version
+		if err := a.stopWorkers(prev); err != nil {
+			return err
+		}
+	}
 	site := Site{Name: cfg.Name, Domain: cfg.Domain, Root: root, PHP: cfg.PHP, Database: cfg.Database.Name,
 		Workers: cfg.Workers, SetupDone: prev.SetupDone, Auto: auto, WebRoot: webRoot, Services: cfg.Services,
 		ShareHost: prev.ShareHost, Background: prev.Background}
