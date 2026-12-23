@@ -223,6 +223,7 @@ jobs:
           blog="$HS/www/blog"
           mkdir -p "$blog/vendor/laravel/framework/src/Illuminate/Console/Scheduling"
           echo '<?php while (true) { echo PHP_VERSION, " ", implode(" ", array_slice($argv, 1)), "\n"; sleep(1); }' > "$blog/artisan"
+          echo "APP_NAME=blog" > "$blog/.env"
           python3 - "$HS/sites/blog.json" <<'PY'
           import json, sys
           s = json.load(open(sys.argv[1])); s["background"] = ["queue"]

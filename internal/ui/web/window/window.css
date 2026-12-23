@@ -100,6 +100,7 @@ dialog .acts{justify-content:flex-end;margin-top:20px}
 .quiet{color:var(--mute);max-width:60ch}
 .bare{border-color:transparent}
 .field{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+select.field{appearance:none;-webkit-appearance:none;color:var(--ink);padding-right:30px;background:linear-gradient(45deg,#0000 50%,var(--mute) 50%) right 15px top 18px/5px 5px no-repeat,linear-gradient(-45deg,#0000 50%,var(--mute) 50%) right 10px top 18px/5px 5px no-repeat,var(--bg)}
 .switch{width:46px;height:28px;padding:3px;border-radius:14px}
 .switch,.switch:not(:disabled):not(.main):hover{background:var(--off)}
 .switch[aria-checked=true],.switch[aria-checked=true]:not(:disabled):not(.main):hover{background:var(--accent)}

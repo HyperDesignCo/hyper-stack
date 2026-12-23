@@ -94,10 +94,15 @@ static WKWebView *web;
         // Following the system needs no appearance of its own, so a later change is seen.
         if ([s hasSuffix:@":system"]) win.appearance = nil;
         else win.appearance = [NSAppearance appearanceNamed:[s hasPrefix:@"theme:dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        [self keepPageOnSystem];
     } else if ([s hasPrefix:@"ready:"]) {
         act(@"ready", [s substringFromIndex:6]);
     }
 }
+// The page asks what the system uses. A window with an appearance of its own
+// would answer for it, so the page is given the system's one then.
+- (void)keepPageOnSystem { web.appearance = win.appearance ? NSApp.effectiveAppearance : nil; }
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self keepPageOnSystem]; }
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e { act(@"pagefailed", e.localizedDescription); }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)v { [v loadRequest:[NSURLRequest requestWithURL:pageURL]]; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)s {
@@ -236,6 +241,7 @@ static void buildPageWindow(void) {
     web.underPageBackgroundColor = NSColor.windowBackgroundColor;
     [win.contentView addSubview:web];
     win.initialFirstResponder = web;
+    [NSApp addObserver:ctl forKeyPath:@"effectiveAppearance" options:0 context:NULL];
     [web loadRequest:[NSURLRequest requestWithURL:pageURL]];
 }
 
