@@ -159,7 +159,7 @@ async function refresh() {
     state = await api("/api/state");
     failures = 0;
     draw();
-    if (!refresh.told) { refresh.told = true; Theme.tell("ready:" + $("title").textContent); }
+    if (!refresh.told) { refresh.told = true; Theme.tell("ready:" + $("title").textContent + (Theme.isDark() ? ", dark" : ", light")); }
   } catch (e) {
     if (++failures === 3) toast("Hyper Stack does not answer: " + e.message);
   }

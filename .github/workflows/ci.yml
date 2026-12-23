@@ -87,15 +87,21 @@ jobs:
             mkdir -p "$root/www/$n"; echo '<?php' > "$root/www/$n/index.php"
           done
           echo "{\"root\":\"$root\"}" > "$HYPER_HOME/location.json"
-          for mode in Light Dark; do
-            if [ $mode = Dark ]; then defaults write -g AppleInterfaceStyle Dark; fi
+          for mode in light dark; do
+            [ $mode = light ] || osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+            sleep 2
             "$RUNNER_TEMP/Hyper Stack.app/Contents/MacOS/hyper" ui --serve > "ui-$mode.log" 2>&1 &
             pid=$!
             for _ in $(seq 1 30); do grep -q "window ready" "ui-$mode.log" && break; sleep 1; done
             sleep 3
             /usr/sbin/screencapture -x "shots/$mode.png" || true
             cat "ui-$mode.log"
-            grep -q "window ready: 0 of 7 projects running" "ui-$mode.log"
+            grep -q "window ready: 0 of 7 projects running, $mode" "ui-$mode.log"
+            # The button beside Home: the other mode, title bar included. Only a picture,
+            # because the machine may not let a script click.
+            osascript -e 'tell application "System Events" to click at {569, 139}' || true
+            sleep 2
+            /usr/sbin/screencapture -x "shots/$mode-button.png" || true
             kill $pid; wait $pid || true
           done
       - uses: actions/upload-artifact@v4
