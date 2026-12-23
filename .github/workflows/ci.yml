@@ -60,6 +60,51 @@ jobs:
   # The real thing on a real Mac: install into a fresh folder (real downloads, real
   # certificate trust, real /etc/hosts edit), serve a project, switch PHP, move the
   # install, uninstall. Nothing here is mocked.
+  # The new window (HYPER_NEW_UI=1) from the packaged app, on projects that are only folders.
+  mac-window:
+    name: new window on macOS
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Package the app
+        run: |
+          mkdir macbin
+          for arch in arm64 amd64; do CGO_ENABLED=1 GOARCH=$arch go build -o macbin/hyper-darwin-$arch ./cmd/hyper; done
+          bash scripts/mac-app.sh 0.0.0-dev macbin
+          hdiutil attach macbin/HyperStack-mac.dmg -nobrowse -mountpoint "$RUNNER_TEMP/vol"
+          cp -R "$RUNNER_TEMP/vol/Hyper Stack.app" "$RUNNER_TEMP/"
+      - name: Open the window in light and dark mode
+        run: |
+          export HYPER_HOME="$RUNNER_TEMP/home" HYPER_NEW_UI=1
+          root="$RUNNER_TEMP/root"
+          mkdir -p "$HYPER_HOME" shots
+          for d in caddy mysql redis mailpit php/8.3 php/8.4; do mkdir -p "$root/bin/$d"; touch "$root/bin/$d/.hyper-installed"; done
+          for n in atlas-store clinic-booking delivery-api hotel-portal legacy-erp real-estate school-lms; do
+            mkdir -p "$root/www/$n"; echo '<?php' > "$root/www/$n/index.php"
+          done
+          echo "{\"root\":\"$root\"}" > "$HYPER_HOME/location.json"
+          for mode in Light Dark; do
+            if [ $mode = Dark ]; then defaults write -g AppleInterfaceStyle Dark; fi
+            "$RUNNER_TEMP/Hyper Stack.app/Contents/MacOS/hyper" ui --serve > "ui-$mode.log" 2>&1 &
+            pid=$!
+            for _ in $(seq 1 30); do grep -q "window ready" "ui-$mode.log" && break; sleep 1; done
+            sleep 3
+            /usr/sbin/screencapture -x "shots/$mode.png" || true
+            cat "ui-$mode.log"
+            grep -q "window ready: 0 of 7 projects running" "ui-$mode.log"
+            kill $pid; wait $pid || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-new-window
+          path: shots
+          if-no-files-found: ignore
+
   macos-install:
     needs: test
     runs-on: macos-15-intel

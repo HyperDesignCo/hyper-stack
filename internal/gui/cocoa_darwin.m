@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
 #include <stdlib.h>
 #include <string.h>
 #include "cocoa_darwin.h"
@@ -46,7 +47,7 @@ static void later(void (^block)(void)) {
 
 // ---------------------------------------------------------------- controller
 
-@interface HSCtl : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@interface HSCtl : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate>
 @end
 
 static NSWindow *win;
@@ -63,6 +64,8 @@ static NSArray<NSString *> *shownPHP, *shownLogs;
 static NSStatusItem *statusItem;
 static HSCtl *ctl;
 static BOOL quitting;
+static NSURL *pageURL;
+static WKWebView *web;
 
 @implementation HSCtl
 - (void)clicked:(NSButton *)b {
@@ -83,6 +86,20 @@ static BOOL quitting;
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     return NO;
 }
+// What the page tells the window.
+- (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
+    if (![m.body isKindOfClass:[NSString class]]) return;
+    NSString *s = m.body;
+    if ([s hasPrefix:@"theme:"]) {
+        // Following the system needs no appearance of its own, so a later change is seen.
+        if ([s hasSuffix:@":system"]) win.appearance = nil;
+        else win.appearance = [NSAppearance appearanceNamed:[s hasPrefix:@"theme:dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    } else if ([s hasPrefix:@"ready:"]) {
+        act(@"ready", [s substringFromIndex:6]);
+    }
+}
+- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e { act(@"pagefailed", e.localizedDescription); }
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)v { [v loadRequest:[NSURLRequest requestWithURL:pageURL]]; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)s {
     if (quitting) return NSTerminateNow;
     act(@"quit", @"");
@@ -201,7 +218,32 @@ static NSTabViewItem *tab(NSString *title, NSView *content) {
 
 // ---------------------------------------------------------------- the window
 
+static void buildPageWindow(void) {
+    win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1240, 740)
+                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                        backing:NSBackingStoreBuffered
+                                          defer:NO];
+    win.title = @"Hyper Stack";
+    win.delegate = ctl;
+    win.releasedWhenClosed = NO;
+    win.minSize = NSMakeSize(880, 600);
+    [win center];
+    WKWebViewConfiguration *conf = [WKWebViewConfiguration new];
+    [conf.userContentController addScriptMessageHandler:ctl name:@"hyper"];
+    web = [[WKWebView alloc] initWithFrame:win.contentView.bounds configuration:conf];
+    web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    web.navigationDelegate = ctl;
+    web.underPageBackgroundColor = NSColor.windowBackgroundColor;
+    [win.contentView addSubview:web];
+    win.initialFirstResponder = web;
+    [web loadRequest:[NSURLRequest requestWithURL:pageURL]];
+}
+
 static void buildWindow(void) {
+    if (pageURL) {
+        buildPageWindow();
+        return;
+    }
     buttons = [NSMutableDictionary dictionary];
     siteData = [HSTable new];
     svcData = [HSTable new];
@@ -320,7 +362,9 @@ static void buildMenus(void) {
     NSMenuItem *editItem = [NSMenuItem new];
     [bar addItem:editItem];
     NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
     [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
     [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     editItem.submenu = edit;
 
@@ -355,6 +399,8 @@ static void buildStatusItem(void) {
 }
 
 // ---------------------------------------------------------------- public API
+
+void hs_set_page(const char *url) { pageURL = [NSURL URLWithString:S(url)]; }
 
 void hs_run(int showAtStart) {
     @autoreleasepool {

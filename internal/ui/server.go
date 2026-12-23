@@ -40,13 +40,15 @@ type Server struct {
 	token  string
 	port   int
 	jobs   *jobManager
+
+	openURL func(string) error
 }
 
 // New creates a Server with a fresh random token.
 func New(f Factory) *Server {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
-	return &Server{newApp: f, token: hex.EncodeToString(b), jobs: newJobManager()}
+	return &Server{newApp: f, token: hex.EncodeToString(b), jobs: newJobManager(), openURL: OpenBrowser}
 }
 
 // Token is the access token.
@@ -73,6 +75,9 @@ func (s *Server) URL() string {
 	return fmt.Sprintf("http://127.0.0.1:%d/?t=%s", s.port, s.token)
 }
 
+// WindowURL is like URL, for the page shown inside the native window.
+func (s *Server) WindowURL() string { return s.URL() + "&window=1" }
+
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -82,7 +87,11 @@ func (s *Server) Handler() http.Handler {
 		if t := r.URL.Query().Get("t"); t != "" {
 			if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
 				http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode}) //nolint:gosec // plain http on 127.0.0.1, where a Secure cookie would never be sent
-				http.Redirect(w, r, "/", http.StatusFound)
+				to := "/"
+				if r.URL.Query().Has("window") {
+					to = "/window/" // the page shown inside the native window
+				}
+				http.Redirect(w, r, to, http.StatusFound)
 				return
 			}
 			http.Error(w, "invalid token", http.StatusForbidden)
@@ -244,6 +253,30 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/open-www", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		if err := a.OpenWWW(); err != nil {
 			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	// The native window has no tabs: pages open in the user's own browser. Only
+	// addresses this program knows can be opened, never one sent by the page.
+	mux.HandleFunc("/api/open", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in struct {
+			Name      string
+			Dashboard bool
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		u := s.URL()
+		if !in.Dashboard {
+			var ok bool
+			if u, ok = a.SiteAddress(in.Name); !ok {
+				writeErr(w, http.StatusNotFound, fmt.Errorf("unknown project %q", in.Name))
+				return
+			}
+		}
+		if err := s.openURL(u); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})

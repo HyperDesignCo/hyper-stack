@@ -6,6 +6,8 @@
 // goAction (implemented in Go).
 
 void hs_run(int showAtStart);          // builds the UI and blocks in the main run loop
+// hs_set_page makes the window show a web page instead of native controls. Call it before hs_run.
+void hs_set_page(const char *url);
 void hs_quit(void);                    // makes hs_run return
 void hs_show(void);                    // bring the window to the front
 void hs_set_icon(const void *png, int len);

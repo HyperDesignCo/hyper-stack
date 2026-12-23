@@ -271,3 +271,9 @@ func (a *App) ForgetSite(ctx context.Context, name string) error {
 	}
 	return a.syncHosts()
 }
+
+// SiteAddress is the address of a known project.
+func (a *App) SiteAddress(name string) (string, bool) {
+	s, ok := a.loadSite(name)
+	return a.S.SiteURL(s.Domain), ok
+}
