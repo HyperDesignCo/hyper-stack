@@ -209,6 +209,8 @@ const Project = (() => {
     keepFocus(() => $("project").replaceChildren(
       header(s),
       s.error || !s.root_exists ? h("p", { class: "problem", role: "status" }, s.error || "The folder " + s.root + " is missing.") : "",
+      s.needs_packages && !s.error ? h("div", { class: "missing" }, h("span", null, "Its packages are not installed", h("span", { class: "sub" }, " (composer install)")),
+        btn("packages", "Install them", () => run("/api/add", { kind: "folder", path: s.root }, s.name), { class: "btn small", disabled: busy() })) : "",
       s.share_url ? h("div", { class: "shared" }, h("span", null, "Anyone can open it at ", h("b", null, s.share_url)),
         h("div", { class: "acts" }, btn("copy share", "Copy", () => copy(s.share_url), { class: "btn small" }),
           btn("stop share", "Stop sharing", () => share(s), { class: "btn small", disabled: busy() }))) : "",

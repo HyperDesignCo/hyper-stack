@@ -50,6 +50,7 @@ type SiteInfo struct {
 	Discovered bool             `json:"discovered"` // a www folder that was never started
 	Auto       bool             `json:"auto"`       // configured from the folder (no hyper.json)
 	Error      string           `json:"error,omitempty"`
+	Packages   bool             `json:"needs_packages"` // composer install never ran
 	ShareURL   string           `json:"share_url,omitempty"` // public address while shared
 }
 
@@ -139,6 +140,9 @@ func (a *App) State(ctx context.Context) State {
 			})
 		}
 		sort.Slice(st.Sites, func(i, j int) bool { return st.Sites[i].Name < st.Sites[j].Name })
+	}
+	for i := range st.Sites {
+		st.Sites[i].Packages = NeedsPackages(st.Sites[i].Root)
 	}
 	return st
 }

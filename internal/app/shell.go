@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,8 +48,7 @@ func (a *App) runShell(ctx context.Context, s Site, command string) error {
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the project's own setup commands, shown to the user for review
 	cmd.Dir = s.Root
 	cmd.Env = a.shellEnv(s)
-	cmd.Stdout, cmd.Stderr = a.Out, a.Out
-	return cmd.Run()
+	return a.runQuiet(cmd, io.Discard)
 }
 
 // envDelta keeps only what we add to the environment (process.Start appends it to os.Environ).

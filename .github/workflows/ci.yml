@@ -280,6 +280,42 @@ jobs:
           [ "$(code blog.test "$2")" = 200 ]
           rm -r ci-ports
 
+      - name: A new Laravel project and a clone are ready to open
+        run: |
+          mkdir -p ci-add
+          cat > ci-add/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	for _, n := range []app.NewProject{
+          		{Kind: "laravel", Folder: "fresh-one"},
+          		{Kind: "git", URL: "https://github.com/laravel/laravel.git", Folder: "Cloned_Shop", Tables: true},
+          	} {
+          		if err := a.AddProject(context.Background(), n); err != nil {
+          			panic(err)
+          		}
+          	}
+          }
+          GO
+          go run ./ci-add
+          rm -r ci-add
+          port=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["https_port"])' "$HS/settings.json")
+          for d in fresh-one cloned-shop; do
+            [ "$(/usr/bin/curl -sSk -m 20 -o /dev/null -w "%{http_code}" --resolve "$d.test:$port:127.0.0.1" "https://$d.test:$port/")" = 200 ] || { tail -40 "$HS"/www/*/storage/logs/laravel.log; exit 1; }
+          done
+
       - name: Doctor and connection details
         run: |
           ./hyper doctor

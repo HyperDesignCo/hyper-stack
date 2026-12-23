@@ -93,6 +93,7 @@ function draw() {
   if (Project.root && !state.sites.some((s) => s.root === Project.root)) go(""); // removed meanwhile
   Project.draw();
   Settings.draw();
+  Add.draw();
   const key = JSON.stringify([state, busy(), working, Project.root, $("find").value]);
   if (key === shown) return;
   shown = key;
@@ -123,8 +124,11 @@ function drawAll() {
   $("startall").disabled = busy() || !state.installed || sites.length === 0;
   $("mail").disabled = busy() || !state.installed;
   $("empty").hidden = state.installed && sites.length > 0;
-  $("empty").textContent = state.installed ? `Put a project folder inside ${state.www} and it appears here.`
+  $("empty").textContent = state.installed ? "Download one from Git, start a new Laravel, or use a folder you already have."
     : "Open All other tools to choose a folder and install it.";
+
+  $("first").hidden = !state.installed || sites.length > 0;
+  $("plus").disabled = !state.installed;
 
   $("services").hidden = !state.installed;
   $("services").replaceChildren(...services(state).map((s) =>
@@ -151,17 +155,21 @@ function drawAll() {
     dot(status(s)[0]), h("span", { class: "name", title: s.name }, s.name), h("span", { class: "sub" }, s.php ? "PHP " + s.php : ""))));
 }
 
-// Shows the page of the project in a folder, the settings, or the home page.
-function go(root, settings) {
+// Shows the page of the project in a folder, another page ("settings" or
+// "add"), or the home page.
+function go(root, page) {
   lost = "";
-  $("overview").hidden = !!root || !!settings;
+  $("overview").hidden = !!root || !!page;
   $("project").hidden = !root;
-  $("settings").hidden = !settings;
-  current($("home"), !root && !settings);
-  current($("gear"), !!settings);
+  $("settings").hidden = page !== "settings";
+  $("add").hidden = page !== "add";
+  current($("home"), !root && !page);
+  current($("gear"), page === "settings");
+  current($("plus"), page === "add");
   $("main").scrollTop = 0;
   Project.open(root);
-  if (settings) Settings.open();
+  if (page === "settings") Settings.open();
+  if (page === "add") Add.open();
   draw();
 }
 function current(el, on) {
@@ -211,6 +219,7 @@ async function watch() {
     await refresh();
     if (Project.root) Project.load();
     Settings.check();
+    Add.ended();
     if (job.status === "done") setTimeout((id) => { if (job && job.id === id && $("job-log").hidden) { hidden = id; drawJob(); } }, 4000, job.id);
   }
   draw();
@@ -262,7 +271,8 @@ $("theme").onclick = Theme.flip;
 Theme.onChange(() => { drawTheme(); Settings.draw(); });
 drawTheme();
 $("home").onclick = () => go("");
-$("gear").onclick = $("warning-go").onclick = () => go("", true);
+$("gear").onclick = $("warning-go").onclick = () => go("", "settings");
+$("plus").onclick = $("first").onclick = () => go("", "add");
 $("find").oninput = draw;
 $("startall").onclick = () => run("/api/up-all", {});
 $("stopall").onclick = () => run("/api/stop-all", {});

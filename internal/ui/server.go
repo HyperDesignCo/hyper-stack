@@ -337,6 +337,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, ins)
 	}))
+	mux.HandleFunc("/api/add", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in app.NewProject
+		if !decode(w, r, &in) {
+			return
+		}
+		root, err := a.CheckNewProject(in)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		s.startJob(w, "Add "+filepath.Base(root), func(ctx context.Context, a *app.App) error { return a.AddProject(ctx, in) })
+	}))
 	mux.HandleFunc("/api/up", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct {
 			Path    string
