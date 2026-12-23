@@ -180,7 +180,7 @@ func (w *webWindow) setDark(dark bool) {
 	if dark {
 		v = 1
 	}
-	_ = windows.DwmSetWindowAttribute(windows.HWND(w.mw.Handle()), windows.DWMWA_USE_IMMERSIVE_DARK_MODE, unsafe.Pointer(&v), uint32(unsafe.Sizeof(v)))
+	_ = windows.DwmSetWindowAttribute(windows.HWND(w.mw.Handle()), windows.DWMWA_USE_IMMERSIVE_DARK_MODE, unsafe.Pointer(&v), uint32(unsafe.Sizeof(v))) //nolint:gosec // the call takes a pointer to the value
 }
 
 // systemDark reports whether Windows shows apps in dark mode.
