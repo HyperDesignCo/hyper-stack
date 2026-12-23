@@ -87,8 +87,10 @@ jobs:
             mkdir -p "$root/www/$n"; echo '<?php' > "$root/www/$n/index.php"
           done
           echo "{\"root\":\"$root\"}" > "$HYPER_HOME/location.json"
-          for mode in light dark; do
-            [ $mode = light ] || osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+          # Dark first: the button saves its choice, which would hide a window that ignores the system.
+          for mode in dark light; do
+            on=false; [ $mode = light ] || on=true
+            osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $on"
             sleep 2
             "$RUNNER_TEMP/Hyper Stack.app/Contents/MacOS/hyper" ui --serve > "ui-$mode.log" 2>&1 &
             pid=$!
@@ -102,6 +104,10 @@ jobs:
             osascript -e 'tell application "System Events" to click at {569, 139}' || true
             sleep 2
             /usr/sbin/screencapture -x "shots/$mode-button.png" || true
+            osascript -e 'tell application "System Events" to click at {569, 139}' || true   # back to the system's mode
+            osascript -e 'tell application "System Events" to click at {432, 250}' || true   # the first project
+            sleep 2
+            /usr/sbin/screencapture -x "shots/$mode-project.png" || true
             kill $pid; wait $pid || true
           done
       - uses: actions/upload-artifact@v4
@@ -211,6 +217,25 @@ jobs:
           cat err.txt
           grep -q "not available on macOS" err.txt
           grep -q '"php": "8.3"' "$HS/www/blog/hyper.json"   # nothing was changed by the refused request
+
+      - name: The queue worker runs with its project
+        run: |
+          blog="$HS/www/blog"
+          mkdir -p "$blog/vendor/laravel/framework/src/Illuminate/Console/Scheduling"
+          echo '<?php while (true) { echo PHP_VERSION, " ", implode(" ", array_slice($argv, 1)), "\n"; sleep(1); }' > "$blog/artisan"
+          python3 - "$HS/sites/blog.json" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1])); s["background"] = ["queue"]
+          json.dump(s, open(sys.argv[1], "w"))
+          PY
+          (cd "$blog" && "$GITHUB_WORKSPACE/hyper" up)
+          sleep 3
+          tail -2 "$HS/logs/blog-worker-queue.log"
+          grep -q "^8.3.* queue:listen" "$HS/logs/blog-worker-queue.log"
+          (cd "$blog" && "$GITHUB_WORKSPACE/hyper" down)
+          sleep 1
+          if pgrep -f "artisan queue:listen"; then echo "the worker is still running"; exit 1; fi
+          rm "$blog/artisan"
 
       - name: Doctor and connection details
         run: |

@@ -64,12 +64,12 @@ func (a *App) SetPHPSettings(ctx context.Context, s config.PHPSettings) error {
 		}
 	}
 	for _, site := range a.sites() {
-		for i, w := range site.Workers {
-			spec := a.workerSpec(site, i, w)
+		for _, w := range a.workers(site) {
+			spec := a.workerSpec(site, w)
 			if !process.Running(spec) {
 				continue
 			}
-			a.say("  restarting the worker of %s: %s", site.Name, w)
+			a.say("  restarting the worker of %s: %s", site.Name, w.command)
 			if err := process.Stop(spec); err != nil {
 				return err
 			}

@@ -200,3 +200,20 @@ func TestWindowPageAndOpen(t *testing.T) {
 		t.Errorf("opened %v", opened)
 	}
 }
+
+func TestProjectPageRefusesOtherFolders(t *testing.T) {
+	s := testServer(t)
+	h := s.Handler()
+	hdr := cookieFor(s)
+	hdr["X-Hyper"] = "1"
+	other, _ := json.Marshal(t.TempDir())
+	if w := do(h, "POST", "/api/project-tool", "127.0.0.1:7480", hdr, `{"root":`+string(other)+`,"tool":"folder"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("a folder that is not a project was opened: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/project-tool", "127.0.0.1:7480", hdr, ""); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET opens a program: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/project-log?root=C%3A%5C&id=app", "127.0.0.1:7480", hdr, ""); w.Code != http.StatusBadRequest {
+		t.Errorf("the logs of any folder can be read: %d", w.Code)
+	}
+}

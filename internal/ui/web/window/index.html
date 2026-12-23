@@ -6,6 +6,7 @@
 <title>Hyper Stack</title>
 <link rel="stylesheet" href="window.css">
 <script src="theme.js"></script>
+<script src="project.js" defer></script>
 <script src="window.js" defer></script>
 </head>
 <body>
@@ -22,7 +23,8 @@
     <button id="full" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>All other tools</button>
   </div>
 </nav>
-<main>
+<main id="main">
+<div id="overview">
   <header>
     <h1 id="title">Loading...</h1>
     <div class="acts"><button id="stopall" class="btn" disabled>Stop all</button><button id="startall" class="btn main" disabled>Start all</button></div>
@@ -33,6 +35,8 @@
     <thead><tr><th scope="col">Project</th><th scope="col">PHP</th><th scope="col">Status</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
     <tbody id="rows"></tbody>
   </table></div>
+</div>
+<div id="project" hidden></div>
 </main>
 <section id="job" aria-label="Current operation" hidden>
   <div class="line"><strong id="job-title"></strong><span id="job-note" role="status"></span><button id="job-more" class="btn small" aria-expanded="false">Details</button><button id="job-close" class="btn small">Close</button></div>
@@ -40,9 +44,10 @@
 </section>
 <dialog id="ask" aria-labelledby="ask-title">
   <h2 id="ask-title"></h2>
-  <p>The first start runs these commands from the project's own settings file:</p>
-  <pre id="ask-list"></pre>
-  <div class="acts"><button id="ask-no" class="btn">Cancel</button><button id="ask-yes" class="btn main">Run and start</button></div>
+  <form method="dialog">
+    <div id="ask-body"></div>
+    <div class="acts"><button id="ask-no" type="button" class="btn">Cancel</button><button id="ask-yes" class="btn main"></button></div>
+  </form>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 </body>

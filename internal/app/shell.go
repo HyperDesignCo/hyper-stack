@@ -2,14 +2,11 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-
-	"github.com/hyperdesign/hyper-stack/internal/process"
 )
 
 // shellCommand runs a command line the way the platform's shell does: cmd on
@@ -52,14 +49,6 @@ func (a *App) runShell(ctx context.Context, s Site, command string) error {
 	cmd.Env = a.shellEnv(s)
 	cmd.Stdout, cmd.Stderr = a.Out, a.Out
 	return cmd.Run()
-}
-
-func (a *App) workerSpec(s Site, i int, command string) process.Spec {
-	name, args := shellCommand(command)
-	return process.Spec{
-		Name: workerName(s.Name, i), Bin: name, Args: args, Dir: s.Root,
-		Env: envDelta(a.shellEnv(s)), RunDir: a.P.Run, LogFile: filepath.Join(a.P.Logs, fmt.Sprintf("%s-worker-%d.log", s.Name, i)),
-	}
 }
 
 // envDelta keeps only what we add to the environment (process.Start appends it to os.Environ).

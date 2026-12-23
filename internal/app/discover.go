@@ -19,6 +19,7 @@ type Discovered struct {
 	Root     string
 	PHP      string
 	Database string
+	Services []string
 	Auto     bool   // configured from the folder, no hyper.json
 	Error    string // why it cannot be started, if so
 }
@@ -60,6 +61,7 @@ func (a *App) Discover() []Discovered {
 			continue
 		}
 		d.Name, d.Domain, d.PHP, d.Database, d.Auto = cfg.Name, cfg.Domain, cfg.PHP, cfg.Database.Name, auto
+		d.Services = cfg.Services
 		if owner, clash := taken[cfg.Name]; clash && !strings.EqualFold(filepath.Clean(owner), filepath.Clean(dir)) {
 			d.Name = filepath.Base(dir)
 			d.Error = fmt.Sprintf("same site name as %s. Rename one of the two folders", filepath.Base(owner))

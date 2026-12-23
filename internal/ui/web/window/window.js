@@ -10,7 +10,7 @@ function h(tag, props, ...kids) {
     else if (v === true) el.setAttribute(k, "");
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  el.append(...kids.filter((x) => x != null && x !== false));
+  el.append(...kids.flat().filter((x) => x != null && x !== false));
   return el;
 }
 
@@ -29,10 +29,9 @@ let job = null;      // the operation being shown
 let hidden = "";     // the finished operation the user closed
 let working = "";    // name of the project the running operation is about
 let shown = "";      // what is on the page, to redraw only when it changes
-let mark = "";       // project picked in the sidebar
 
 const busy = () => !!job && job.status === "running";
-const host = (s) => s.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+const host = (s) => (s.domain ? s.url : s.root).replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 function toast(msg) {
   $("toast").textContent = msg;
@@ -81,10 +80,28 @@ const dot = (kind) => h("span", { class: "dot " + kind, "aria-hidden": "true" })
 
 function draw() {
   if (!state) return;
-  const key = JSON.stringify([state, busy(), working, mark, $("find").value]);
+  if (Project.root && !state.sites.some((s) => s.root === Project.root)) go(""); // removed meanwhile
+  Project.draw();
+  const key = JSON.stringify([state, busy(), working, Project.root, $("find").value]);
   if (key === shown) return;
   shown = key;
-  const focus = document.activeElement && document.activeElement.dataset.key;
+  keepFocus(drawAll);
+}
+
+// Runs a drawing that replaces elements, and puts the focus back where it was.
+// A button that is off while an operation runs gets it back afterwards.
+let lost = "";
+function keepFocus(paint) {
+  const active = document.activeElement;
+  const key = active && active !== document.body ? active.dataset.key : lost;
+  paint();
+  if (!key) return;
+  const el = [...document.querySelectorAll("[data-key]")].find((x) => x.dataset.key === key);
+  if (el) el.focus({ preventScroll: true });
+  lost = el && document.activeElement === el ? "" : key;
+}
+
+function drawAll() {
   const sites = state.sites;
   const on = sites.filter((s) => s.online).length;
 
@@ -105,13 +122,13 @@ function draw() {
   $("table").hidden = sites.length === 0;
   $("rows").replaceChildren(...sites.map((s) => {
     const [kind, word] = status(s);
-    return h("tr", { "data-row": s.name, class: s.name === mark ? "mark" : null, title: s.error || null },
-      h("th", { scope: "row" }, h("span", null, s.name), h("span", { class: "sub" }, host(s))),
+    return h("tr", { title: s.error || null },
+      h("th", { scope: "row" }, h("button", { class: "name", "data-key": "row " + s.root, onclick: () => go(s.root) }, h("span", null, s.name), h("span", { class: "sub" }, host(s)))),
       h("td", null, s.php),
       h("td", null, h("span", { class: "state" }, dot(kind), word)),
       h("td", null, h("div", { class: "cell" },
         s.online && h("button", { class: "link", "data-key": "open " + s.name, "aria-label": "Open " + s.name, onclick: () => open({ name: s.name }) }, "Open site"),
-        h("button", { class: "btn", "data-key": "flip " + s.name, "aria-label": (s.online ? "Stop " : "Start ") + s.name, disabled: busy() || !s.root_exists && !s.online,
+        h("button", { class: "btn", "data-key": "flip " + s.name, "aria-label": (s.online ? "Stop " : "Start ") + s.name, disabled: busy() || (!s.root_exists || !!s.error) && !s.online,
           onclick: () => (s.online ? run("/api/stop", { name: s.name }, s.name) : run("/api/up", { path: s.root }, s.name)) }, s.online ? "Stop" : "Start"))));
   }));
 
@@ -119,21 +136,20 @@ function draw() {
   // Without the ending: every address has the same one (.test).
   const found = sites.filter((s) => (s.name + " " + host(s).replace(/\.[^.]*$/, "")).toLowerCase().includes(q));
   $("none").hidden = found.length > 0 || sites.length === 0;
-  $("list").replaceChildren(...found.map((s) => h("button", { class: "item", "data-key": "pick " + s.name, "aria-current": s.name === mark ? "true" : null, onclick: () => pick(s.name) },
-    dot(status(s)[0]), h("span", { class: "name", title: s.name }, s.name), h("span", { class: "sub" }, "PHP " + s.php))));
-
-  if (focus) {
-    const el = [...document.querySelectorAll("[data-key]")].find((x) => x.dataset.key === focus);
-    if (el) el.focus({ preventScroll: true });
-  }
+  $("list").replaceChildren(...found.map((s) => h("button", { class: "item", "data-key": "pick " + s.root, "aria-current": s.root === Project.root ? "page" : null, onclick: () => go(s.root) },
+    dot(status(s)[0]), h("span", { class: "name", title: s.name }, s.name), h("span", { class: "sub" }, s.php ? "PHP " + s.php : ""))));
 }
 
-function pick(name) {
-  mark = name;
-  $("home").toggleAttribute("aria-current", !name);
+// Shows the page of the project in a folder, or the home page.
+function go(root) {
+  lost = "";
+  $("overview").hidden = !!root;
+  $("project").hidden = !root;
+  if (root) $("home").removeAttribute("aria-current");
+  else $("home").setAttribute("aria-current", "page");
+  $("main").scrollTop = 0;
+  Project.open(root);
   draw();
-  const row = [...document.querySelectorAll("[data-row]")].find((x) => x.dataset.row === name);
-  if (row) row.scrollIntoView({ block: "nearest" });
 }
 
 function drawJob() {
@@ -176,6 +192,7 @@ async function watch() {
   if (before && !busy()) {
     working = "";
     await refresh();
+    if (Project.root) Project.load();
     if (job.status === "done") setTimeout((id) => { if (job && job.id === id && $("job-log").hidden) { hidden = id; drawJob(); } }, 4000, job.id);
   }
   draw();
@@ -195,11 +212,20 @@ async function run(path, body, name) {
 
 function open(what) { api("/api/open", what).catch((e) => toast(e.message)); }
 
-function ask(ins, name) {
-  $("ask-title").textContent = "Start " + ins.name + "?";
-  $("ask-list").textContent = (ins.setup || []).join("\n");
-  $("ask-yes").onclick = () => { $("ask").close(); run("/api/up", { path: ins.root, confirm: true }, name); };
+function confirmBox(title, body, yes, then) {
+  $("ask-title").textContent = title;
+  $("ask-body").replaceChildren(...body);
+  $("ask-yes").textContent = yes;
+  $("ask-yes").onclick = then; // the form closes the box itself
   $("ask").showModal();
+  ($("ask-body").querySelector("input") || $("ask-yes")).focus();
+}
+
+function ask(ins, name) {
+  confirmBox("Start " + ins.name + "?", [
+    h("p", null, "The first start runs these commands from the project's own settings file:"),
+    h("pre", { tabindex: "0" }, (ins.setup || []).join("\n")),
+  ], "Run and start", () => run("/api/up", { path: ins.root, confirm: true }, name));
 }
 
 /* ---------- start ---------- */
@@ -217,7 +243,7 @@ function drawTheme() {
 $("theme").onclick = Theme.flip;
 Theme.onChange(drawTheme);
 drawTheme();
-$("home").onclick = () => pick("");
+$("home").onclick = () => go("");
 $("find").oninput = draw;
 $("startall").onclick = () => run("/api/up-all", {});
 $("stopall").onclick = () => run("/api/stop-all", {});
@@ -240,3 +266,4 @@ async function loop(fn, slow, fast) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); watch(); } });
 loop(refresh, 4000, 4000);
 loop(watch, 2000, 600);
+loop(async () => { if (Project.root && Project.tab === "logs") await Project.load(); }, 4000, 4000);

@@ -29,25 +29,28 @@ type ServiceInfo struct {
 type WorkerInfo struct {
 	Command string `json:"command"`
 	Running bool   `json:"running"`
+	Own     bool   `json:"own"` // from the project's hyper.json
 }
 
 // SiteInfo is a registered project's state.
 type SiteInfo struct {
-	Name       string       `json:"name"`
-	Domain     string       `json:"domain"`
-	URL        string       `json:"url"`
-	Root       string       `json:"root"`
-	PHP        string       `json:"php"`
-	Database   string       `json:"database"`
-	Online     bool         `json:"online"` // vhost registered and nginx serving
-	RootExists bool         `json:"root_exists"`
-	SetupDone  bool         `json:"setup_done"`
-	Workers    []WorkerInfo `json:"workers"`
-	Autostart  bool         `json:"autostart"`  // starts when Hyper Stack starts at login
-	Discovered bool         `json:"discovered"` // a www folder that was never started
-	Auto       bool         `json:"auto"`       // configured from the folder (no hyper.json)
-	Error      string       `json:"error,omitempty"`
-	ShareURL   string       `json:"share_url,omitempty"` // public address while shared
+	Name       string           `json:"name"`
+	Domain     string           `json:"domain"`
+	URL        string           `json:"url"`
+	Root       string           `json:"root"`
+	PHP        string           `json:"php"`
+	Database   string           `json:"database"`
+	Online     bool             `json:"online"` // vhost registered and nginx serving
+	RootExists bool             `json:"root_exists"`
+	SetupDone  bool             `json:"setup_done"`
+	Workers    []WorkerInfo     `json:"workers"`
+	Services   []string         `json:"services"` // redis, mailpit
+	Background []BackgroundInfo `json:"background"`
+	Autostart  bool             `json:"autostart"`  // starts when Hyper Stack starts at login
+	Discovered bool             `json:"discovered"` // a www folder that was never started
+	Auto       bool             `json:"auto"`       // configured from the folder (no hyper.json)
+	Error      string           `json:"error,omitempty"`
+	ShareURL   string           `json:"share_url,omitempty"` // public address while shared
 }
 
 // State is everything the dashboard shows.
@@ -69,6 +72,7 @@ type State struct {
 	AnyRunning  bool            `json:"any_running"`
 	LogFiles    []string        `json:"log_files"`
 	HyperVerStr string          `json:"version,omitempty"`
+	Editor      string          `json:"editor"` // the code editor projects open in, or ""
 }
 
 // State gathers the current state. It has no side effects.
@@ -82,7 +86,7 @@ func (a *App) State(ctx context.Context) State {
 		Sites:     []SiteInfo{},
 		LogFiles:  a.logFiles(),
 		Installed: a.requireInstalled() == nil, Configured: a.P.Configured,
-		DefaultDir: config.DefaultInstallDir(), LoginStart: a.LoginAutostart(), PHPVersions: a.availablePHP(),
+		DefaultDir: config.DefaultInstallDir(), LoginStart: a.LoginAutostart(), PHPVersions: a.availablePHP(), Editor: EditorName(),
 	}
 	if a.P.Configured {
 		st.WWW = a.P.WWW
@@ -114,6 +118,7 @@ func (a *App) State(ctx context.Context) State {
 	for _, s := range a.sites() {
 		si := SiteInfo{Name: s.Name, Domain: s.Domain, URL: a.S.SiteURL(s.Domain), Root: s.Root, PHP: s.PHP,
 			Database: s.Database, SetupDone: s.SetupDone, Workers: []WorkerInfo{}, Auto: s.Auto,
+			Services: orEmpty(s.Services), Background: a.background(s),
 			Autostart: a.IsProjectAutostart(s.Root)}
 		_, err := os.Stat(s.Root)
 		si.RootExists = err == nil
@@ -121,8 +126,8 @@ func (a *App) State(ctx context.Context) State {
 		if a.sharing(s) {
 			si.ShareURL = "https://" + s.ShareHost
 		}
-		for i, w := range s.Workers {
-			si.Workers = append(si.Workers, WorkerInfo{Command: w, Running: process.Running(process.Spec{Name: workerName(s.Name, i), RunDir: a.P.Run})})
+		for _, w := range a.workers(s) {
+			si.Workers = append(si.Workers, WorkerInfo{Command: w.command, Running: a.workerRunning(s, w), Own: w.title == w.command})
 		}
 		st.Sites = append(st.Sites, si)
 	}
@@ -131,6 +136,7 @@ func (a *App) State(ctx context.Context) State {
 			st.Sites = append(st.Sites, SiteInfo{
 				Name: d.Name, Domain: d.Domain, Root: d.Root, PHP: d.PHP, Database: d.Database,
 				URL: a.S.SiteURL(d.Domain), RootExists: true, Workers: []WorkerInfo{},
+				Services: orEmpty(d.Services), Background: a.background(Site{Name: d.Name, Root: d.Root}),
 				Discovered: true, Auto: d.Auto, Error: d.Error, Autostart: a.IsProjectAutostart(d.Root),
 			})
 		}
@@ -138,8 +144,6 @@ func (a *App) State(ctx context.Context) State {
 	}
 	return st
 }
-
-func workerName(site string, i int) string { return fmt.Sprintf("worker-%s-%d", site, i) }
 
 // logFiles lists viewable log files (names only).
 func (a *App) logFiles() []string {
@@ -161,14 +165,11 @@ func (a *App) TailLog(name string, n int) (string, error) {
 	if !safeLogName.MatchString(name) {
 		return "", fmt.Errorf("invalid log name")
 	}
-	b, err := os.ReadFile(filepath.Join(a.P.Logs, name))
+	text, err := readTail(filepath.Join(a.P.Logs, name), 512*1024)
 	if err != nil {
 		return "", err
 	}
-	if len(b) > 512*1024 {
-		b = b[len(b)-512*1024:]
-	}
-	lines := strings.Split(strings.TrimRight(string(b), "\r\n"), "\n")
+	lines := strings.Split(text, "\n")
 	if len(lines) > n {
 		lines = lines[len(lines)-n:]
 	}
@@ -223,10 +224,8 @@ func (a *App) StopSite(ctx context.Context, name string) error {
 	if !ok {
 		return fmt.Errorf("unknown project %q", name)
 	}
-	for i, w := range s.Workers {
-		if err := process.Stop(a.workerSpec(s, i, w)); err != nil {
-			return err
-		}
+	if err := a.stopWorkers(s); err != nil {
+		return err
 	}
 	if err := process.Stop(a.shareSpec(s)); err != nil {
 		return err

@@ -102,6 +102,9 @@ func writePHPVersion(dir, version string) error {
 		}
 		doc["name"] = cfg.Name
 		doc["database"] = map[string]any{"engine": "mysql", "name": cfg.Database.Name}
+		if len(cfg.Services) > 0 { // with a hyper.json they are no longer detected
+			doc["services"] = cfg.Services
+		}
 	default:
 		return err
 	}

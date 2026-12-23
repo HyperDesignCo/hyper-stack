@@ -280,6 +280,8 @@ type Site struct {
 	WebRoot   string   `json:"web_root,omitempty"`
 	Services  []string `json:"services,omitempty"`   // redis, mailpit
 	ShareHost string   `json:"share_host,omitempty"` // public tunnel address while shared
+	// Background tasks switched on for this project (see backgroundTasks).
+	Background []string `json:"background,omitempty"`
 }
 
 func (a *App) siteFile(name string) string { return filepath.Join(a.P.Sites, name+".json") }
@@ -370,7 +372,7 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	prev, _ := a.loadSite(cfg.Name)
 	site := Site{Name: cfg.Name, Domain: cfg.Domain, Root: root, PHP: cfg.PHP, Database: cfg.Database.Name,
 		Workers: cfg.Workers, SetupDone: prev.SetupDone, Auto: auto, WebRoot: webRoot, Services: cfg.Services,
-		ShareHost: prev.ShareHost}
+		ShareHost: prev.ShareHost, Background: prev.Background}
 	if err := a.saveSite(site); err != nil {
 		return err
 	}
@@ -425,11 +427,11 @@ func (a *App) Up(ctx context.Context, dir string) error {
 		return err
 	}
 
-	for i, w := range cfg.Workers {
-		if err := process.Start(a.workerSpec(site, i, w)); err != nil {
+	for _, w := range a.workers(site) {
+		if err := process.Start(a.workerSpec(site, w)); err != nil {
 			return err
 		}
-		a.say("  worker started: %s", w)
+		a.say("  worker started: %s", w.command)
 	}
 	if err := a.waitSite(ctx, cfg.Domain); err != nil {
 		return err
@@ -536,10 +538,8 @@ func (a *App) Down(ctx context.Context, dir string, all bool) error {
 	if dir != "" {
 		if cfg, _, err := project.Resolve(dir); err == nil {
 			if s, ok := a.loadSite(cfg.Name); ok {
-				for i, w := range s.Workers {
-					if err := process.Stop(a.workerSpec(s, i, w)); err != nil {
-						return err
-					}
+				if err := a.stopWorkers(s); err != nil {
+					return err
 				}
 				a.say("Stopped workers for %s", s.Name)
 			}
@@ -549,9 +549,7 @@ func (a *App) Down(ctx context.Context, dir string, all bool) error {
 	}
 	if all {
 		for _, s := range a.sites() {
-			for i, w := range s.Workers {
-				_ = process.Stop(a.workerSpec(s, i, w))
-			}
+			_ = a.stopWorkers(s)
 		}
 		a.stopAllShares()
 		if err := a.RT.StopService(ctx, rt.Nginx); err != nil {

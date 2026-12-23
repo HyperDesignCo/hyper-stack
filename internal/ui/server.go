@@ -160,6 +160,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 		txt, err := a.TailLog(r.URL.Query().Get("file"), 300)
 		return map[string]string{"text": txt}, err
 	}))
+	mux.HandleFunc("/api/project-logs", s.read(func(a *app.App, r *http.Request) (any, error) {
+		return a.ProjectLogs(r.URL.Query().Get("root"))
+	}))
+	mux.HandleFunc("/api/project-log", s.read(func(a *app.App, r *http.Request) (any, error) {
+		return a.ProjectLog(r.URL.Query().Get("root"), r.URL.Query().Get("id"))
+	}))
 	mux.HandleFunc("/api/job", func(w http.ResponseWriter, r *http.Request) {
 		j, ok := s.jobs.get(r.URL.Query().Get("id"))
 		if !ok {
@@ -280,6 +286,30 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	// Opens a known project's folder, never a path or program chosen by the page.
+	mux.HandleFunc("/api/project-tool", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in struct{ Root, Tool string }
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := a.OpenTool(in.Root, in.Tool); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	mux.HandleFunc("/api/background", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in struct {
+			Name, Task string
+			Enabled    bool
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.startJob(w, "Change what "+in.Name+" runs in the background", func(ctx context.Context, a *app.App) error {
+			return a.SetBackground(ctx, in.Name, in.Task, in.Enabled)
+		})
 	}))
 	mux.HandleFunc("/api/up-all", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Start all projects", func(ctx context.Context, a *app.App) error { return a.UpAll(ctx) })
