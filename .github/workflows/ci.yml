@@ -63,7 +63,7 @@ jobs:
   # The new window (HYPER_NEW_UI=1) from the packaged app, on projects that are only folders.
   mac-window:
     name: new window on macOS
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
