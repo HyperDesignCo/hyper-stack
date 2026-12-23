@@ -29,9 +29,17 @@ func (g guiJobs) Snapshot() (title, status, errText, log string) {
 	return s.Title, s.Status, s.Error, s.Log
 }
 
-// NewWindow reports whether to show the new window, which is being tried out:
-// set HYPER_NEW_UI=1 before starting Hyper Stack.
-func NewWindow() bool { return os.Getenv("HYPER_NEW_UI") == "1" }
+// newWindow is "1" in a build made to try the new window (go build -ldflags -X).
+var newWindow = ""
+
+// NewWindow reports whether to show the new window, which is being tried out.
+// HYPER_NEW_UI=1 turns it on in any build, and HYPER_NEW_UI=0 off.
+func NewWindow() bool {
+	if v := os.Getenv("HYPER_NEW_UI"); v != "" {
+		return v == "1"
+	}
+	return newWindow == "1"
+}
 
 // runShell shows the native window (with its tray icon) until the user quits.
 func runShell(srv *Server, show bool, quit func()) error {
