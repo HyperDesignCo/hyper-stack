@@ -1,9 +1,10 @@
 "use strict";
 // Runs before the page is drawn, so a dark window never flashes white.
+// choice.js, from the program, has set window.savedTheme.
 const Theme = (() => {
   const system = matchMedia("(prefers-color-scheme: dark)");
-  const saved = () => { try { return localStorage.getItem("theme"); } catch (_) { return null; } };
-  const isDark = () => { const t = saved(); return t === "dark" || (t !== "light" && system.matches); };
+  let choice = window.savedTheme || ""; // "light", "dark", or "" for the same as the system
+  const isDark = () => choice === "dark" || (choice !== "light" && system.matches);
   // The native window around this page colors its title bar to match.
   function tell(msg) {
     if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg);
@@ -12,22 +13,21 @@ const Theme = (() => {
   const listeners = [];
   function apply() {
     document.documentElement.dataset.theme = isDark() ? "dark" : "light";
-    tell("theme:" + (isDark() ? "dark" : "light") + (saved() ? "" : ":system"));
+    tell("theme:" + (isDark() ? "dark" : "light") + (choice ? "" : ":system"));
     listeners.forEach((f) => f());
+  }
+  function set(t) {
+    choice = t;
+    apply();
+    fetch("/api/appearance", { method: "POST", headers: { "Content-Type": "application/json", "X-Hyper": "1" }, body: JSON.stringify({ theme: t }) }).catch(() => { /* it just does not last */ });
   }
   system.addEventListener("change", apply);
   apply();
   return {
-    isDark, tell,
+    isDark, tell, set,
+    choice: () => choice,
     onChange: (f) => listeners.push(f),
     // Choosing what the system already uses goes back to following it.
-    flip() {
-      const dark = !isDark();
-      try {
-        if (dark === system.matches) localStorage.removeItem("theme");
-        else localStorage.setItem("theme", dark ? "dark" : "light");
-      } catch (_) { /* the choice just does not last */ }
-      apply();
-    },
+    flip: () => set(isDark() === system.matches ? (isDark() ? "light" : "dark") : ""),
   };
 })();

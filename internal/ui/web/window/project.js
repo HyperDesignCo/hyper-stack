@@ -24,15 +24,6 @@ const Project = (() => {
 
   /* ---------- small pieces ---------- */
 
-  function icon(d) {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.append(document.createElementNS(ns, "path"));
-    svg.firstChild.setAttribute("d", d);
-    return svg;
-  }
   const btn = (key, text, onclick, more) => h("button", { class: "btn", "data-key": key, onclick, ...more }, text);
   const row = (name, note, control) => h("div", { class: "row" }, h("span", null, name, note && h("span", { class: "sub" }, note)), control);
   const flip = (key, name, on, disabled, onclick) => h("button", { class: "switch", role: "switch", "data-key": key, "aria-checked": String(on), "aria-label": name, disabled, onclick }, h("span"));

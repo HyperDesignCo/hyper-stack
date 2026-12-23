@@ -242,6 +242,44 @@ jobs:
           if pgrep -f "artisan queue:listen"; then echo "the worker is still running"; exit 1; fi
           rm "$blog/artisan"
 
+      - name: Running projects follow a change of ports
+        run: |
+          mkdir -p ci-ports
+          cat > ci-ports/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+          	"strconv"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	n := func(i int) int { v, _ := strconv.Atoi(os.Args[i]); return v }
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	if err := a.SetPorts(context.Background(), app.Ports{HTTP: n(1), HTTPS: n(2), MySQL: n(3)}); err != nil {
+          		panic(err)
+          	}
+          }
+          GO
+          code() { /usr/bin/curl -sSk -m 10 -o /dev/null -w "%{http_code}" --resolve "$1:$2:127.0.0.1" "https://$1:$2/" || true; }
+          set -- $(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["http_port"], s["https_port"], s["mysql_port"])' "$HS/settings.json")
+          ./hyper up --all
+          [ "$(code blog.test "$2")" = 200 ]
+          go run ./ci-ports 8090 8453 3317
+          [ "$(code blog.test 8453)" = 200 ]
+          [ "$(code phpmyadmin.test 8453)" = 200 ]
+          [ "$(code blog.test "$2")" = 000 ]
+          go run ./ci-ports "$1" "$2" "$3"
+          [ "$(code blog.test "$2")" = 200 ]
+          rm -r ci-ports
+
       - name: Doctor and connection details
         run: |
           ./hyper doctor

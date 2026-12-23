@@ -24,6 +24,7 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/project"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 )
 
 //go:embed web
@@ -151,7 +152,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/state", s.read(func(a *app.App, r *http.Request) (any, error) {
-		return a.State(r.Context()), nil
+		st := a.State(r.Context())
+		st.HyperVerStr = update.Current
+		return st, nil
 	}))
 	mux.HandleFunc("/api/doctor", s.read(func(a *app.App, r *http.Request) (any, error) {
 		return a.Checks(r.Context()), nil
@@ -421,6 +424,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 		})
 	}))
 	s.updateRoutes(mux)
+	s.themeRoutes(mux)
 	mux.HandleFunc("/api/mail", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
 	}))
@@ -488,6 +492,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("/api/doctor-fix", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Apply safe fixes", func(ctx context.Context, a *app.App) error { return a.Doctor(ctx, true) })
+	}))
+	mux.HandleFunc("/api/ports", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in app.Ports
+		if !decode(w, r, &in) {
+			return
+		}
+		s.startJob(w, "Change the ports", func(ctx context.Context, a *app.App) error { return a.SetPorts(ctx, in) })
 	}))
 	mux.HandleFunc("/api/config", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Key, Value string }

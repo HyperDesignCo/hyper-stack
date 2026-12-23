@@ -14,6 +14,16 @@ function h(tag, props, ...kids) {
   return el;
 }
 
+function icon(d) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(document.createElementNS(ns, "path"));
+  svg.firstChild.setAttribute("d", d);
+  return svg;
+}
+
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json", "X-Hyper": "1" }, body: JSON.stringify(body),
@@ -82,6 +92,7 @@ function draw() {
   if (!state) return;
   if (Project.root && !state.sites.some((s) => s.root === Project.root)) go(""); // removed meanwhile
   Project.draw();
+  Settings.draw();
   const key = JSON.stringify([state, busy(), working, Project.root, $("find").value]);
   if (key === shown) return;
   shown = key;
@@ -140,16 +151,22 @@ function drawAll() {
     dot(status(s)[0]), h("span", { class: "name", title: s.name }, s.name), h("span", { class: "sub" }, s.php ? "PHP " + s.php : ""))));
 }
 
-// Shows the page of the project in a folder, or the home page.
-function go(root) {
+// Shows the page of the project in a folder, the settings, or the home page.
+function go(root, settings) {
   lost = "";
-  $("overview").hidden = !!root;
+  $("overview").hidden = !!root || !!settings;
   $("project").hidden = !root;
-  if (root) $("home").removeAttribute("aria-current");
-  else $("home").setAttribute("aria-current", "page");
+  $("settings").hidden = !settings;
+  current($("home"), !root && !settings);
+  current($("gear"), !!settings);
   $("main").scrollTop = 0;
   Project.open(root);
+  if (settings) Settings.open();
   draw();
+}
+function current(el, on) {
+  if (on) el.setAttribute("aria-current", "page");
+  else el.removeAttribute("aria-current");
 }
 
 function drawJob() {
@@ -193,6 +210,7 @@ async function watch() {
     working = "";
     await refresh();
     if (Project.root) Project.load();
+    Settings.check();
     if (job.status === "done") setTimeout((id) => { if (job && job.id === id && $("job-log").hidden) { hidden = id; drawJob(); } }, 4000, job.id);
   }
   draw();
@@ -241,9 +259,10 @@ function drawTheme() {
 }
 
 $("theme").onclick = Theme.flip;
-Theme.onChange(drawTheme);
+Theme.onChange(() => { drawTheme(); Settings.draw(); });
 drawTheme();
 $("home").onclick = () => go("");
+$("gear").onclick = $("warning-go").onclick = () => go("", true);
 $("find").oninput = draw;
 $("startall").onclick = () => run("/api/up-all", {});
 $("stopall").onclick = () => run("/api/stop-all", {});
@@ -267,3 +286,4 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { re
 loop(refresh, 4000, 4000);
 loop(watch, 2000, 600);
 loop(async () => { if (Project.root && Project.tab === "logs") await Project.load(); }, 4000, 4000);
+setTimeout(() => { Settings.check(); Settings.look(); }, 1000);

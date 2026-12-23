@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hyperdesign/hyper-stack/internal/config"
+	rt "github.com/hyperdesign/hyper-stack/internal/runtime"
 )
 
 // moveSkip lists top-level folders that are not copied: they only hold downloads
@@ -136,8 +137,8 @@ func (a *App) MoveInstall(ctx context.Context, dir string, keepOld bool) error {
 
 	// Remember what was running so it can be started again from the new folder.
 	var wasOnline []string
-	for _, s := range a.State(ctx).Sites {
-		if s.Online && s.RootExists {
+	if web, _ := a.RT.ServiceStatus(ctx, rt.Nginx); web.Running {
+		for _, s := range a.served() {
 			wasOnline = append(wasOnline, s.Root)
 		}
 	}
