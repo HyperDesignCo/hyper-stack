@@ -77,6 +77,9 @@ func Run(b Backend, show bool, onQuit func()) error {
 		u := cstr(b.WindowURL)
 		C.hs_set_page(u)
 		C.free(unsafe.Pointer(u))
+		u = cstr(b.PanelURL)
+		C.hs_set_panel(u)
+		C.free(unsafe.Pointer(u))
 	}
 	go func() {
 		time.Sleep(300 * time.Millisecond) // let the run loop start
@@ -365,6 +368,8 @@ func (w *macWindow) handle(name, arg string) {
 		w.pushSelection()
 	case "ready":
 		fmt.Fprintln(os.Stderr, "window ready:", arg)
+	case "panelready":
+		fmt.Fprintln(os.Stderr, "panel ready:", arg)
 	case "pagefailed":
 		fmt.Fprintln(os.Stderr, "window:", arg)
 		w.handle("web", "") // the window cannot show anything: use the browser

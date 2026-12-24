@@ -159,6 +159,24 @@ dialog .path{overflow-wrap:anywhere;font:13px/1.5 Consolas,Menlo,monospace}
 #add .problem{margin:14px 0 0}
 #add form>.acts{margin-top:22px}
 .missing{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:20px;padding:12px 18px;border-radius:10px;border:1px solid var(--bad)}
+.panel{display:flex;flex-direction:column;gap:12px;padding:16px;overflow:hidden}
+.panel>*{flex:none}
+.panel header{flex-wrap:nowrap;min-height:44px;padding:0 4px}
+.panel h1{font-size:18px}
+.panel header .btn,.panel .link{padding:0 12px}
+.panel .problem{margin:0;padding:0 4px;max-height:88px;overflow-y:auto;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#projects{flex:0 1 auto;scrollbar-width:thin;min-height:0;overflow-y:auto;margin:0 -8px;padding:0 8px}
+#projects:empty{display:none}
+#projects>div{display:flex;align-items:center;gap:12px;height:54px;padding:0 4px;border-bottom:1px solid var(--line)}
+#projects .name{flex:1;min-width:0;font-weight:500}
+#projects .sub{font-weight:400}
+#projects .bad{color:var(--bad)}
+#projects .switch{flex:none}
+.panel>.acts{margin-top:auto}
+.panel>.acts .btn{flex:1}
+.ends{display:flex;justify-content:space-between;margin:0 -8px}
+.ends #quit{margin-left:auto}
+.ends .link{color:inherit;font-weight:400}
 .fresh{grid-template-columns:minmax(0,1fr)}
 .fresh nav,.fresh main>:not(#setup){display:none}
 #setup{min-height:100%;display:grid;grid-template-columns:minmax(0,520px);align-content:center;justify-content:center}

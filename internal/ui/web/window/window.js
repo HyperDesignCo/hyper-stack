@@ -1,39 +1,5 @@
 "use strict";
 
-const $ = (id) => document.getElementById(id);
-
-// Build DOM without innerHTML so project names, paths and logs can never inject markup.
-function h(tag, props, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (v === true) el.setAttribute(k, "");
-    else if (v !== false && v != null) el.setAttribute(k, v);
-  }
-  el.append(...kids.flat().filter((x) => x != null && x !== false));
-  return el;
-}
-
-function icon(d) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.append(document.createElementNS(ns, "path"));
-  svg.firstChild.setAttribute("d", d);
-  return svg;
-}
-
-async function api(path, body) {
-  const res = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Hyper": "1" }, body: JSON.stringify(body),
-  });
-  let data = null;
-  try { data = await res.json(); } catch (_) { /* empty body */ }
-  if (!res.ok) throw Object.assign(new Error((data && data.error) || res.statusText || "Request failed"), { status: res.status, data });
-  return data;
-}
-
 let state = null;
 let job = null;      // the operation being shown
 let hidden = "";     // the finished operation the user closed
@@ -248,6 +214,16 @@ function ask(ins, name) {
     h("p", null, "The first start runs these commands from the project's own settings file:"),
     h("pre", { tabindex: "0" }, (ins.setup || []).join("\n")),
   ], "Run and start", () => run("/api/up", { path: ins.root, confirm: true }, name));
+}
+
+// The panel of the tray icon sends a project here whose first start has
+// commands to agree to. Called by the native window.
+function review(root) {
+  const s = state && state.sites.find((x) => x.root === root);
+  if (!s) return;
+  if ($("ask").open) $("ask").close();
+  go(root);
+  run("/api/up", { path: root }, s.name);
 }
 
 /* ---------- start ---------- */

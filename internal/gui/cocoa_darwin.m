@@ -47,7 +47,7 @@ static void later(void (^block)(void)) {
 
 // ---------------------------------------------------------------- controller
 
-@interface HSCtl : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate>
+@interface HSCtl : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSPopoverDelegate>
 @end
 
 static NSWindow *win;
@@ -66,6 +66,15 @@ static HSCtl *ctl;
 static BOOL quitting;
 static NSURL *pageURL;
 static WKWebView *web;
+static NSURL *panelURL;
+static WKWebView *panelWeb;   // created the first time the panel opens
+static NSPopover *panel;
+static NSTimeInterval panelClosed; // when it last closed
+static BOOL pageReady;
+static NSString *reviewRoot;  // a project folder to show once the page is ready
+
+static void makePanel(void);
+static NSMenu *statusMenu(void);
 
 @implementation HSCtl
 - (void)clicked:(NSButton *)b {
@@ -90,6 +99,10 @@ static WKWebView *web;
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
     if (![m.body isKindOfClass:[NSString class]]) return;
     NSString *s = m.body;
+    if (m.webView == panelWeb) {
+        [self panelMessage:s];
+        return;
+    }
     if ([s hasPrefix:@"theme:"]) {
         // Following the system needs no appearance of its own, so a later change is seen.
         if ([s hasSuffix:@":system"]) win.appearance = nil;
@@ -97,14 +110,85 @@ static WKWebView *web;
         [self keepPageOnSystem];
     } else if ([s hasPrefix:@"ready:"]) {
         act(@"ready", [s substringFromIndex:6]);
+        pageReady = YES;
+        [self showReview];
     }
+}
+- (void)panelMessage:(NSString *)s {
+    if ([s hasPrefix:@"theme:"]) {
+        if ([s hasSuffix:@":system"]) panel.appearance = nil;
+        else panel.appearance = [NSAppearance appearanceNamed:[s hasPrefix:@"theme:dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        [self keepPageOnSystem];
+    } else if ([s hasPrefix:@"height:"]) {
+        CGFloat h = MIN(MAX([[s substringFromIndex:7] doubleValue], 160), 640);
+        panel.contentSize = NSMakeSize(360, h);
+    } else if ([s hasPrefix:@"ready:"]) {
+        act(@"panelready", [s substringFromIndex:6]);
+    } else if ([s isEqualToString:@"hide"]) {
+        [panel performClose:nil];
+    } else if ([s isEqualToString:@"show"]) {
+        [panel performClose:nil];
+        hs_show();
+    } else if ([s hasPrefix:@"review:"]) {
+        [panel performClose:nil];
+        reviewRoot = [s substringFromIndex:7];
+        hs_show();
+        [self showReview];
+    } else if ([s isEqualToString:@"quit"]) {
+        act(@"quit", @"");
+    }
+}
+// Shows a project whose first start has commands to agree to.
+- (void)showReview {
+    if (!pageReady || !reviewRoot) return;
+    NSData *d = [NSJSONSerialization dataWithJSONObject:@[reviewRoot] options:0 error:nil];
+    reviewRoot = nil;
+    NSString *list = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+    [web evaluateJavaScript:[NSString stringWithFormat:@"review(%@[0])", list] completionHandler:nil];
+}
+- (void)popoverWillClose:(NSNotification *)n { panelClosed = NSProcessInfo.processInfo.systemUptime; }
+// A click opens or closes the panel, and a right click (or Control) the menu.
+- (void)iconClicked:(NSStatusBarButton *)b {
+    NSEvent *e = NSApp.currentEvent;
+    if (e.type == NSEventTypeRightMouseUp || (e.modifierFlags & NSEventModifierFlagControl)) {
+        [panel performClose:nil];
+        statusItem.menu = statusMenu(); // while it has a menu, a click opens that
+        [b performClick:nil];
+        statusItem.menu = nil;
+        return;
+    }
+    if (panel.shown) {
+        [panel performClose:nil];
+        return;
+    }
+    // Pressing the button already closed it, as a click outside the panel does.
+    if (NSProcessInfo.processInfo.systemUptime - panelClosed < 0.4) return;
+    if (!panel) makePanel();
+    [NSApp activateIgnoringOtherApps:YES]; // so that a click elsewhere closes it, and keys reach it
+    [panel showRelativeToRect:b.bounds ofView:b preferredEdge:NSRectEdgeMinY];
+    [panelWeb.window makeFirstResponder:panelWeb];
 }
 // The page asks what the system uses. A window with an appearance of its own
 // would answer for it, so the page is given the system's one then.
-- (void)keepPageOnSystem { web.appearance = win.appearance ? NSApp.effectiveAppearance : nil; }
+- (void)keepPageOnSystem {
+    web.appearance = win.appearance ? NSApp.effectiveAppearance : nil;
+    panelWeb.appearance = panel.appearance ? NSApp.effectiveAppearance : nil;
+}
 - (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self keepPageOnSystem]; }
-- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e { act(@"pagefailed", e.localizedDescription); }
-- (void)webViewWebContentProcessDidTerminate:(WKWebView *)v { [v loadRequest:[NSURLRequest requestWithURL:pageURL]]; }
+- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
+    if (v == panelWeb) {
+        [panel performClose:nil];
+        panel = nil; // tried again the next time
+        panelWeb = nil;
+        hs_show();
+        return;
+    }
+    act(@"pagefailed", e.localizedDescription);
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)v {
+    if (v == web) pageReady = NO;
+    [v loadRequest:[NSURLRequest requestWithURL:v == panelWeb ? panelURL : pageURL]];
+}
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)s {
     if (quitting) return NSTerminateNow;
     act(@"quit", @"");
@@ -223,6 +307,28 @@ static NSTabViewItem *tab(NSString *title, NSView *content) {
 
 // ---------------------------------------------------------------- the window
 
+static WKWebView *makePage(NSRect frame, NSURL *url) {
+    WKWebViewConfiguration *conf = [WKWebViewConfiguration new];
+    [conf.userContentController addScriptMessageHandler:ctl name:@"hyper"];
+    WKWebView *v = [[WKWebView alloc] initWithFrame:frame configuration:conf];
+    v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    v.navigationDelegate = ctl;
+    v.underPageBackgroundColor = NSColor.windowBackgroundColor;
+    [v loadRequest:[NSURLRequest requestWithURL:url]];
+    return v;
+}
+
+static void makePanel(void) {
+    panel = [NSPopover new];
+    panel.delegate = ctl;
+    panel.behavior = NSPopoverBehaviorTransient; // a click anywhere else closes it
+    panel.contentSize = NSMakeSize(360, 480);
+    panelWeb = makePage(NSMakeRect(0, 0, 360, 480), panelURL);
+    NSViewController *c = [NSViewController new];
+    c.view = panelWeb;
+    panel.contentViewController = c;
+}
+
 static void buildPageWindow(void) {
     win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1240, 740)
                                       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
@@ -233,16 +339,10 @@ static void buildPageWindow(void) {
     win.releasedWhenClosed = NO;
     win.minSize = NSMakeSize(880, 600);
     [win center];
-    WKWebViewConfiguration *conf = [WKWebViewConfiguration new];
-    [conf.userContentController addScriptMessageHandler:ctl name:@"hyper"];
-    web = [[WKWebView alloc] initWithFrame:win.contentView.bounds configuration:conf];
-    web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    web.navigationDelegate = ctl;
-    web.underPageBackgroundColor = NSColor.windowBackgroundColor;
+    web = makePage(win.contentView.bounds, pageURL);
     [win.contentView addSubview:web];
     win.initialFirstResponder = web;
     [NSApp addObserver:ctl forKeyPath:@"effectiveAppearance" options:0 context:NULL];
-    [web loadRequest:[NSURLRequest requestWithURL:pageURL]];
 }
 
 static void buildWindow(void) {
@@ -384,10 +484,7 @@ static void buildMenus(void) {
     [NSApp setWindowsMenu:wm];
 }
 
-static void buildStatusItem(void) {
-    statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
-    statusItem.button.toolTip = @"Hyper Stack";
-    if (statusItem.button.image == nil) statusItem.button.title = @"H";
+static NSMenu *statusMenu(void) {
     NSMenu *m = [NSMenu new];
     NSArray *items = @[@[@"Open Hyper Stack", @"show"], @[@"Open in the browser", @"web"], @[@"Stop all services", @"stopall"]];
     for (NSArray *it in items) {
@@ -401,12 +498,27 @@ static void buildStatusItem(void) {
     q.target = ctl;
     q.representedObject = @"quit";
     [m addItem:q];
-    statusItem.menu = m;
+    return m;
+}
+
+static void buildStatusItem(void) {
+    statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
+    statusItem.button.toolTip = @"Hyper Stack";
+    if (statusItem.button.image == nil) statusItem.button.title = @"H";
+    if (!panelURL) {
+        statusItem.menu = statusMenu();
+        return;
+    }
+    statusItem.button.target = ctl;
+    statusItem.button.action = @selector(iconClicked:);
+    [statusItem.button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
 }
 
 // ---------------------------------------------------------------- public API
 
 void hs_set_page(const char *url) { pageURL = [NSURL URLWithString:S(url)]; }
+
+void hs_set_panel(const char *url) { panelURL = [NSURL URLWithString:S(url)]; }
 
 void hs_run(int showAtStart) {
     @autoreleasepool {

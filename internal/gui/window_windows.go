@@ -352,12 +352,22 @@ func (w *window) tray() error {
 	if err != nil {
 		return err
 	}
+	ni.MouseDown().Attach(func(_, _ int, button walk.MouseButton) {
+		if button == walk.LeftButton {
+			w.showWindow()
+		}
+	})
+	err = ni.SetVisible(true)
+	if err != nil {
+		return err
+	}
 	w.ni = ni
 	hideOnClose(w.mw, &w.quitting, nil)
 	return nil
 }
 
-// newTray adds the tray icon with its menu; a left click opens the window.
+// newTray makes the tray icon with its menu. The caller adds what a left click
+// does and makes it visible.
 func newTray(mw *walk.MainWindow, show, web, stopAll, quit func()) (*walk.NotifyIcon, error) {
 	ni, err := walk.NewNotifyIcon()
 	if err != nil {
@@ -380,12 +390,7 @@ func newTray(mw *walk.MainWindow, show, web, stopAll, quit func()) (*walk.Notify
 	sep := walk.NewSeparatorAction()
 	_ = ni.ContextMenu().Actions().Add(sep)
 	add("Quit", quit)
-	ni.MouseDown().Attach(func(_, _ int, button walk.MouseButton) {
-		if button == walk.LeftButton {
-			show()
-		}
-	})
-	return ni, ni.SetVisible(true)
+	return ni, nil
 }
 
 // hideOnClose makes closing the window keep the servers (and the tray icon) running.

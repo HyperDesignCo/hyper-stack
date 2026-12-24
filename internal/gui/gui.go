@@ -28,4 +28,6 @@ type Backend struct {
 	Version string
 	// WindowURL, when set, is the page the window shows instead of native controls.
 	WindowURL string
+	// PanelURL is the small page the tray icon opens then.
+	PanelURL string
 }

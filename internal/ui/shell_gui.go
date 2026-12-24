@@ -51,6 +51,7 @@ func runShell(srv *Server, show bool, quit func()) error {
 	}
 	if NewWindow() {
 		b.WindowURL = srv.WindowURL()
+		b.PanelURL = srv.PanelURL()
 	}
 	return gui.Run(b, show, quit)
 }

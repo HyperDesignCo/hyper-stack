@@ -108,6 +108,11 @@ jobs:
             osascript -e 'tell application "System Events" to click at {432, 250}' || true   # the first project
             sleep 2
             /usr/sbin/screencapture -x "shots/$mode-project.png" || true
+            # The panel of the menu bar icon. Also only a picture.
+            osascript -e 'tell application "System Events" to tell (first process whose unix id is '$pid') to click menu bar item 1 of menu bar 2' || true
+            sleep 3
+            /usr/sbin/screencapture -x "shots/$mode-panel.png" || true
+            grep "panel ready" "ui-$mode.log" || echo "::warning::the panel was not opened by the script"
             kill $pid; wait $pid || true
           done
       - uses: actions/upload-artifact@v4

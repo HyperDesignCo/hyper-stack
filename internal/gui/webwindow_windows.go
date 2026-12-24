@@ -4,6 +4,7 @@ package gui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -29,6 +30,9 @@ type webWindow struct {
 	b        Backend
 	mw       *walk.MainWindow
 	web      *edge.Chromium // created the first time the window is shown
+	panel    *panel         // what a click on the tray icon opens
+	ready    bool           // the page has drawn itself
+	review   string         // a project folder to show once it has
 	quitting atomic.Bool
 }
 
@@ -58,6 +62,16 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 	if err != nil {
 		return err
 	}
+	w.panel = &panel{w: w}
+	// On release: pressing the button takes the focus from the panel, which closes it.
+	ni.MouseUp().Attach(func(x, y int, button walk.MouseButton) {
+		if button == walk.LeftButton {
+			w.panel.toggle(int32(x), int32(y)) //nolint:gosec // screen coordinates
+		}
+	})
+	if err := ni.SetVisible(true); err != nil {
+		return err
+	}
 	hideOnClose(w.mw, &w.quitting, func() {
 		if w.web != nil {
 			_ = w.web.Hide() // the page stops asking for the state while hidden
@@ -82,6 +96,9 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 	if w.web != nil {
 		w.web.ShuttingDown()
 	}
+	if w.panel.web != nil {
+		w.panel.web.ShuttingDown()
+	}
 	_ = ni.Dispose()
 	if onQuit != nil {
 		onQuit()
@@ -103,23 +120,28 @@ func (w *webWindow) show() {
 	})
 }
 
-// load creates the browser component inside the window and opens the page.
+// load opens the page in the window.
 func (w *webWindow) load() {
-	web := edge.NewChromium()
-	w.web = web
+	w.web = edge.NewChromium()
+	embedPage(w.web, w.mw, w.b.WindowURL, w.message, w.openWeb)
+}
+
+// embedPage creates the browser component web inside mw and opens url. failed
+// runs when it cannot be created.
+func embedPage(web *edge.Chromium, mw *walk.MainWindow, url string, message func(string), failed func()) {
 	if p, err := config.Default(); err == nil {
 		web.DataPath = filepath.Join(p.Home, "webview")
 	}
 	web.SetErrorCallback(func(err error) {
 		fmt.Fprintln(os.Stderr, "window:", err)
 		if web.GetController() == nil {
-			w.openWeb() // the window cannot show anything: use the browser
+			failed()
 		}
 	})
 	web.MessageCallback = func(msg string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
-		w.message(msg)
+		message(msg)
 	}
-	web.Embed(uintptr(w.mw.AsContainerBase().Handle())) // the area below the title bar
+	web.Embed(uintptr(mw.AsContainerBase().Handle())) // the area below the title bar
 	if web.GetController() == nil {
 		return
 	}
@@ -135,7 +157,7 @@ func (w *webWindow) load() {
 		web.SetBackgroundColour(0x23, 0x24, 0x28, 255)
 	}
 	web.Resize()
-	web.Navigate(w.b.WindowURL)
+	web.Navigate(url)
 }
 
 // message handles what the page tells the window.
@@ -146,7 +168,26 @@ func (w *webWindow) message(msg string) {
 		w.setDark(strings.HasPrefix(arg, "dark"))
 	case "ready":
 		fmt.Fprintln(os.Stderr, "window ready:", arg)
+		w.ready = true
+		w.showReview()
 	}
+}
+
+// reviewProject opens the window on a project whose first start has commands to
+// agree to.
+func (w *webWindow) reviewProject(root string) {
+	w.review = root
+	w.show()
+	w.showReview()
+}
+
+func (w *webWindow) showReview() {
+	if !w.ready || w.review == "" {
+		return
+	}
+	root, _ := json.Marshal(w.review)
+	w.review = ""
+	w.web.Eval("review(" + string(root) + ")")
 }
 
 func (w *webWindow) openWeb() {

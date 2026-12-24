@@ -26,6 +26,11 @@ const Theme = (() => {
   return {
     isDark, tell, set,
     choice: () => choice,
+    // Takes over what was chosen in another window since this one was drawn.
+    async sync() {
+      const m = /savedTheme\s*=\s*"(\w*)"/.exec(await fetch("choice.js").then((r) => r.text()).catch(() => ""));
+      if (m && m[1] !== choice) { choice = m[1]; apply(); }
+    },
     onChange: (f) => listeners.push(f),
     // Choosing what the system already uses goes back to following it.
     flip: () => set(isDark() === system.matches ? (isDark() ? "light" : "dark") : ""),

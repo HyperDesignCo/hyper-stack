@@ -174,6 +174,12 @@ func TestWindowPageAndOpen(t *testing.T) {
 	if w.Code != http.StatusFound || w.Header().Get("Location") != "/window/" {
 		t.Fatalf("got %d to %q", w.Code, w.Header().Get("Location"))
 	}
+	if w := do(h, "GET", "/?t="+s.token+"&panel=1", "127.0.0.1:7480", nil, ""); w.Header().Get("Location") != "/window/panel.html" {
+		t.Errorf("the panel leads to %q", w.Header().Get("Location"))
+	}
+	if w := do(h, "GET", "/window/panel.html", "127.0.0.1:7480", cookieFor(s), ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "panel.js") {
+		t.Errorf("the panel page: got %d", w.Code)
+	}
 	if w := do(h, "GET", "/window/", "127.0.0.1:7480", nil, ""); w.Code != http.StatusForbidden {
 		t.Errorf("the window page without a token: got %d", w.Code)
 	}

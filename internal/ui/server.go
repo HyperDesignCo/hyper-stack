@@ -79,6 +79,9 @@ func (s *Server) URL() string {
 // WindowURL is like URL, for the page shown inside the native window.
 func (s *Server) WindowURL() string { return s.URL() + "&window=1" }
 
+// PanelURL is like URL, for the panel of the tray icon.
+func (s *Server) PanelURL() string { return s.URL() + "&panel=1" }
+
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -91,6 +94,9 @@ func (s *Server) Handler() http.Handler {
 				to := "/"
 				if r.URL.Query().Has("window") {
 					to = "/window/" // the page shown inside the native window
+				}
+				if r.URL.Query().Has("panel") {
+					to = "/window/panel.html"
 				}
 				http.Redirect(w, r, to, http.StatusFound)
 				return
