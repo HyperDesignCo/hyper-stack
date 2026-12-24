@@ -230,6 +230,13 @@ func (a *App) Install(ctx context.Context) error {
 	if err := a.preflightPorts(a.S); err != nil {
 		return err
 	}
+	// Until every part is in place this is not an install. Repairing one that
+	// already works does not take that away from it.
+	if a.requireInstalled() != nil {
+		if err := os.WriteFile(a.unfinished(), nil, 0o644); err != nil { //nolint:gosec // an empty marker
+			return err
+		}
+	}
 	spec := rt.StackSpec{PHPVersions: []string{defaultPHP}, NodeVersion: defaultNode}
 	a.RT.Log = func(f string, args ...any) { a.say("  "+f, args...); a.logf(f, args...) }
 	if err := a.RT.EnsureInstalled(ctx, spec); err != nil {
@@ -254,13 +261,22 @@ func (a *App) Install(ctx context.Context) error {
 	if err := a.RT.EnsureMySQL(ctx); err != nil {
 		return err
 	}
+	if err := os.Remove(a.unfinished()); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	a.say("Done. Put your projects in %s (each folder becomes <folder>.test), then run: hyper up --all", a.P.WWW)
 	return nil
 }
 
+// unfinished is a file that exists while a first install has not reached its end.
+func (a *App) unfinished() string { return filepath.Join(a.P.Root, ".hyper-unfinished") }
+
 func (a *App) requireInstalled() error {
 	if _, err := os.Stat(filepath.Join(a.P.Bin, a.RT.WebName(), ".hyper-installed")); err != nil {
 		return fmt.Errorf("the Hyper Stack runtime is not installed on this machine. Run: hyper install")
+	}
+	if _, err := os.Stat(a.unfinished()); err == nil {
+		return fmt.Errorf("the install of Hyper Stack did not finish. Run again: hyper install")
 	}
 	return nil
 }

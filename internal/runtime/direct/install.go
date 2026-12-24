@@ -322,7 +322,7 @@ func (r *Runtime) fetch(a Artifact, dest string) error {
 		if total <= 0 {
 			return
 		}
-		if pct := int(done * 100 / total); pct/25 != last/25 {
+		if pct := int(done * 100 / total); last < 0 || pct/10 != last/10 {
 			last = pct
 			r.Log("  %s: %d%%", a.Name, pct)
 		}

@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/doctor"
 	rt "github.com/hyperdesign/hyper-stack/internal/runtime"
 	"github.com/hyperdesign/hyper-stack/internal/runtime/direct"
@@ -23,9 +26,86 @@ func (a *App) served() []Site {
 	return out
 }
 
+// FreePorts proposes ports for a new install: the saved ones, or the usual
+// alternatives where another program (Laragon, XAMPP, another MySQL) already
+// listens. taken says which programs those are.
+func (a *App) FreePorts() (p Ports, taken []string) {
+	picks := []struct {
+		port, alt int
+		out       *int
+	}{{a.S.HTTPPort, 8080, &p.HTTP}, {a.S.HTTPSPort, 8443, &p.HTTPS}, {a.S.MySQLPort, 3307, &p.MySQL}}
+	users := make([]string, len(picks))
+	var wg sync.WaitGroup
+	for i, c := range picks {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			*c.out = c.port
+			o, busy := doctor.PortOwner(c.port)
+			if !busy || a.ownsProcess(o) {
+				return
+			}
+			name := o.Name
+			if name == "" {
+				name = "another program"
+			}
+			users[i] = name
+			for alt := c.alt; alt < c.alt+10; alt++ {
+				*c.out = alt
+				if _, busy := doctor.PortOwner(alt); !busy {
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	by := map[string][]string{}
+	var names []string
+	for i, name := range users {
+		if name == "" {
+			continue
+		}
+		if by[name] == nil {
+			names = append(names, name)
+		}
+		by[name] = append(by[name], strconv.Itoa(picks[i].port))
+	}
+	for _, name := range names {
+		word := "port"
+		if len(by[name]) > 1 {
+			word = "ports"
+		}
+		taken = append(taken, fmt.Sprintf("%s uses %s %s", name, word, strings.Join(by[name], " and ")))
+	}
+	return p, taken
+}
+
+// CheckInstall says why a new install cannot go into dir with these ports, or
+// returns the folder to use. A port of zero stands for the saved one.
+func (a *App) CheckInstall(dir string, p Ports) (string, error) {
+	if !a.P.Configured {
+		abs, err := config.ValidateInstallDir(dir)
+		if err != nil {
+			return "", err
+		}
+		dir = abs
+	}
+	s := a.S
+	for _, v := range []struct{ in, out *int }{{&p.HTTP, &s.HTTPPort}, {&p.HTTPS, &s.HTTPSPort}, {&p.MySQL, &s.MySQLPort}} {
+		if *v.in == 0 {
+			*v.in = *v.out
+		}
+	}
+	return dir, a.portsUsable(p, Ports{})
+}
+
 // checkNewPorts says why the web and MySQL ports cannot be p, or nil.
 func (a *App) checkNewPorts(p Ports) error {
-	now := Ports{HTTP: a.S.HTTPPort, HTTPS: a.S.HTTPSPort, MySQL: a.S.MySQLPort}
+	return a.portsUsable(p, Ports{HTTP: a.S.HTTPPort, HTTPS: a.S.HTTPSPort, MySQL: a.S.MySQLPort})
+}
+
+// portsUsable does not ask who listens on the ports that are the same as now.
+func (a *App) portsUsable(p, now Ports) error {
 	used := map[int]string{a.S.RedisPort: "Redis", a.S.MailSMTP: "Mailpit", a.S.MailUI: "Mailpit"}
 	for _, c := range []struct {
 		name     string

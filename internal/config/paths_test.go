@@ -115,3 +115,22 @@ func TestSettingsKeepTheAutostartList(t *testing.T) {
 		t.Fatalf("round trip lost data: %+v", got)
 	}
 }
+
+func TestInstallDirInAFolderWithOtherThings(t *testing.T) {
+	dir := t.TempDir()
+	if got, err := InstallDirIn(dir); err != nil || got != dir {
+		t.Errorf("empty folder: %q, %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "x.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := InstallDirIn(dir); err != nil || got != filepath.Join(dir, "HyperStack") {
+		t.Errorf("used folder: %q, %v", got, err)
+	}
+	if _, err := InstallDirIn(""); err == nil {
+		t.Error("nothing chosen was accepted")
+	}
+	if _, err := InstallDirIn(filepath.Join(dir, "مشاريع")); err == nil {
+		t.Error("an Arabic path was accepted")
+	}
+}

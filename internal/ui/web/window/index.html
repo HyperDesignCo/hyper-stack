@@ -10,6 +10,7 @@
 <script src="project.js" defer></script>
 <script src="settings.js" defer></script>
 <script src="add.js" defer></script>
+<script src="setup.js" defer></script>
 <script src="window.js" defer></script>
 </head>
 <body>
@@ -35,7 +36,7 @@
   </header>
   <div id="warning" hidden><span id="warning-text"></span><button id="warning-go" class="btn small">Show</button></div>
   <section id="services" aria-label="Services" hidden></section>
-  <p id="empty" hidden></p>
+  <p id="empty" hidden>Download one from Git, start a new Laravel, or use a folder you already have.</p>
   <button id="first" class="btn main" hidden>Add project</button>
   <div class="scroll"><table id="table" hidden>
     <thead><tr><th scope="col">Project</th><th scope="col">PHP</th><th scope="col">Status</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
@@ -45,6 +46,7 @@
 <div id="project" hidden></div>
 <div id="settings" hidden></div>
 <div id="add" hidden></div>
+<div id="setup" hidden></div>
 </main>
 <section id="job" aria-label="Current operation" hidden>
   <div class="line"><strong id="job-title"></strong><span id="job-note" role="status"></span><button id="job-more" class="btn small" aria-expanded="false">Details</button><button id="job-close" class="btn small">Close</button></div>

@@ -90,6 +90,7 @@ const dot = (kind) => h("span", { class: "dot " + kind, "aria-hidden": "true" })
 
 function draw() {
   if (!state) return;
+  if (Setup.draw()) return drawJob();
   if (Project.root && !state.sites.some((s) => s.root === Project.root)) go(""); // removed meanwhile
   Project.draw();
   Settings.draw();
@@ -117,20 +118,15 @@ function drawAll() {
   const sites = state.sites;
   const on = sites.filter((s) => s.online).length;
 
-  $("title").textContent = !state.installed ? "Hyper Stack is not installed yet"
-    : sites.length === 0 ? "No projects yet"
+  $("title").textContent = sites.length === 0 ? "No projects yet"
     : `${on} of ${sites.length} project${sites.length === 1 ? "" : "s"} running`;
   $("stopall").disabled = busy() || !state.any_running;
-  $("startall").disabled = busy() || !state.installed || sites.length === 0;
-  $("mail").disabled = busy() || !state.installed;
-  $("empty").hidden = state.installed && sites.length > 0;
-  $("empty").textContent = state.installed ? "Download one from Git, start a new Laravel, or use a folder you already have."
-    : "Open All other tools to choose a folder and install it.";
+  $("startall").disabled = busy() || sites.length === 0;
+  $("mail").disabled = busy();
+  $("empty").hidden = $("first").hidden = sites.length > 0;
+  $("plus").hidden = sites.length === 0;
 
-  $("first").hidden = !state.installed || sites.length > 0;
-  $("plus").hidden = !state.installed || sites.length === 0;
-
-  $("services").hidden = !state.installed;
+  $("services").hidden = false;
   $("services").replaceChildren(...services(state).map((s) =>
     h("div", null, dot(s.on ? "on" : ""), h("span", null, h("b", null, s.name), h("span", { class: "sub" }, s.note)))));
 
@@ -178,7 +174,7 @@ function current(el, on) {
 
 function drawJob() {
   const el = $("job");
-  el.hidden = !job || job.id === hidden;
+  el.hidden = !job || job.id === hidden || !$("setup").hidden; // that page shows it itself
   if (el.hidden) return;
   el.className = job.status;
   const lines = job.log.trim().split("\n");
@@ -199,7 +195,7 @@ async function refresh() {
     state = await api("/api/state");
     failures = 0;
     draw();
-    if (!refresh.told) { refresh.told = true; Theme.tell("ready:" + $("title").textContent + (Theme.isDark() ? ", dark" : ", light")); }
+    if (!refresh.told) { refresh.told = true; Theme.tell("ready:" + ($("setup").hidden ? $("title").textContent : Setup.title()) + (Theme.isDark() ? ", dark" : ", light")); }
   } catch (e) {
     if (++failures === 3) toast("Hyper Stack does not answer: " + e.message);
   }

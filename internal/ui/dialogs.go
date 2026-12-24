@@ -41,7 +41,7 @@ function New-Owner {
 // pickFolder shows the OS folder chooser and returns the selection ("" if cancelled).
 func pickFolder(ctx context.Context) (string, error) {
 	if runtime.GOOS != "windows" {
-		return osascript(ctx, `POSIX path of (choose folder with prompt "Choose a project folder")`)
+		return osascript(ctx, `POSIX path of (choose folder with prompt "Choose a folder")`)
 	}
 	return powershellDialog(ctx, psPrelude+`
 $d = New-Object System.Windows.Forms.FolderBrowserDialog

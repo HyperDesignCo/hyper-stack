@@ -193,17 +193,28 @@ func (s *Server) routes(mux *http.ServeMux) {
 		if !decode(w, r, &in) {
 			return
 		}
-		if !a.P.Configured {
-			abs, err := config.ValidateInstallDir(in.Dir)
-			if err != nil {
-				writeErr(w, http.StatusBadRequest, err)
-				return
-			}
-			in.Dir = abs
+		ports := app.Ports{HTTP: in.HTTP, HTTPS: in.HTTPS, MySQL: in.MySQL}
+		dir, err := a.CheckInstall(in.Dir, ports)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
 		}
-		s.startJob(w, "Install Hyper Stack", func(ctx context.Context, a *app.App) error {
-			return a.InstallTo(ctx, in.Dir, app.Ports{HTTP: in.HTTP, HTTPS: in.HTTPS, MySQL: in.MySQL})
-		})
+		s.startJob(w, "Install Hyper Stack", func(ctx context.Context, a *app.App) error { return a.InstallTo(ctx, dir, ports) })
+	}))
+	mux.HandleFunc("/api/install-ports", s.read(func(a *app.App, _ *http.Request) (any, error) {
+		p, taken := a.FreePorts()
+		return map[string]any{"http": p.HTTP, "https": p.HTTPS, "mysql": p.MySQL, "taken": taken}, nil
+	}))
+	mux.HandleFunc("/api/install-folder", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		p, err := pickFolder(r.Context())
+		if err == nil && p != "" {
+			p, err = config.InstallDirIn(p)
+		}
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, map[string]string{"path": p})
 	}))
 	mux.HandleFunc("/api/php", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Path, Version string }
