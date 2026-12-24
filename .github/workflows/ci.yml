@@ -60,7 +60,7 @@ jobs:
   # The real thing on a real Mac: install into a fresh folder (real downloads, real
   # certificate trust, real /etc/hosts edit), serve a project, switch PHP, move the
   # install, uninstall. Nothing here is mocked.
-  # The new window (HYPER_NEW_UI=1) from the packaged app, on projects that are only folders.
+  # The window from the packaged app, on projects that are only folders.
   mac-window:
     name: new window on macOS
     runs-on: macos-15-intel
@@ -79,7 +79,7 @@ jobs:
           cp -R "$RUNNER_TEMP/vol/Hyper Stack.app" "$RUNNER_TEMP/"
       - name: Open the window in light and dark mode
         run: |
-          export HYPER_HOME="$RUNNER_TEMP/home" HYPER_NEW_UI=1
+          export HYPER_HOME="$RUNNER_TEMP/home"
           root="$RUNNER_TEMP/root"
           mkdir -p "$HYPER_HOME" shots
           for d in caddy mysql redis mailpit php/8.3 php/8.4; do mkdir -p "$root/bin/$d"; touch "$root/bin/$d/.hyper-installed"; done
