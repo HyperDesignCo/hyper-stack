@@ -222,6 +222,9 @@ func (a *App) Prepare(ctx context.Context, root string, tables bool) error {
 	if err != nil {
 		return err
 	}
+	if err := a.setRemoved(root, false); err != nil {
+		return err
+	}
 	if ins.NeedsConfirm {
 		a.say("%s has its own first-time setup commands. Start it to review them.", ins.Name)
 		return nil

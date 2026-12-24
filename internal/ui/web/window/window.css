@@ -120,6 +120,7 @@ dialog .path{overflow-wrap:anywhere;font:13px/1.5 Consolas,Menlo,monospace}
 .check{display:flex;gap:10px;align-items:flex-start}
 .check input{width:18px;height:18px;margin:2px 0 0;flex:none}
 .check .sub{display:block}
+.check+.check{margin-top:12px}
 @media(prefers-reduced-motion:reduce){.switch span{transition:none}}
 #gear .name{flex:1}
 #update-mark{color:var(--link);font-weight:500}

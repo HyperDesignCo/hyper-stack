@@ -347,6 +347,9 @@ func (a *App) Up(ctx context.Context, dir string) error {
 			return fmt.Errorf("the name %q is already used by the project in %s. Rename one of the folders (or set a different \"name\" in hyper.json)", cfg.Name, other.Root)
 		}
 	}
+	if err := a.setRemoved(root, false); err != nil {
+		return err
+	}
 	webRoot := project.WebRoot(root)
 	if auto {
 		a.say("Starting %s (%s, PHP %s, detected from the folder)", cfg.Name, cfg.Domain, cfg.PHP)

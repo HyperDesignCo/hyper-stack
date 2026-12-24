@@ -262,12 +262,16 @@ func (a *App) SiteDB(name string) (string, bool) {
 	return s.Database, ok
 }
 
-// ForgetSite removes a project from the registry (it must be stopped first).
+// ForgetSite stops a project and takes it off the list. Its folder and database stay.
 func (a *App) ForgetSite(ctx context.Context, name string) error {
+	root, _ := a.SiteRoot(name)
 	if err := a.StopSite(ctx, name); err != nil {
 		return err
 	}
 	if err := os.Remove(a.siteFile(name)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err := a.setRemoved(root, true); err != nil {
 		return err
 	}
 	return a.syncHosts()

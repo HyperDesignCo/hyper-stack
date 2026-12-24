@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/hyperdesign/hyper-stack/internal/project"
@@ -24,8 +25,13 @@ type Discovered struct {
 	Error    string // why it cannot be started, if so
 }
 
-// wwwFolders lists the project folders directly inside www.
+// wwwFolders lists the project folders directly inside www, without those that
+// were taken off the list.
 func (a *App) wwwFolders() []string {
+	return slices.DeleteFunc(a.allFolders(), a.isRemoved)
+}
+
+func (a *App) allFolders() []string {
 	entries, err := os.ReadDir(a.P.WWW)
 	if err != nil {
 		return nil

@@ -103,6 +103,21 @@ const Project = (() => {
     refresh();
   }
 
+  function remove(s) {
+    const bin = /mac/i.test(navigator.platform) ? "Trash" : "Recycle Bin";
+    const choice = (text, note) => {
+      const input = h("input", { type: "checkbox" });
+      return [input, h("label", { class: "check" }, input, h("span", null, text, h("span", { class: "sub" }, note)))];
+    };
+    const [folder, folderRow] = choice("Move its folder to the " + bin, s.root);
+    const [db, dbRow] = choice("Delete its database", s.database + ". A snapshot of it is saved first.");
+    confirmBox("Remove " + s.name + "?", [
+      h("p", null, "It stops and leaves the list. Its files and database stay on this computer unless you choose to delete them."),
+      s.root_exists && folderRow, !s.discovered && dbRow,
+      h("p", { class: "sub" }, "If its folder stays, you can bring it back with Add project, From this computer."),
+    ].filter(Boolean), "Remove", () => run("/api/remove", { root: s.root, folder: folder.checked, database: db.checked }, ""));
+  }
+
   /* ---------- drawing ---------- */
 
   function header(s) {
@@ -154,7 +169,9 @@ const Project = (() => {
           flip("bg " + b.key, b.title, b.on, busy() || s.discovered || !!b.missing && !b.on, () => run("/api/background", { name: s.name, task: b.key, enabled: !b.on }, "")))),
         ...s.workers.filter((w) => w.own).map((w) => row(h("span", { class: "code" }, w.command), "From hyper.json", h("span", { class: "value" }, w.running ? "Running" : "Stopped"))),
         row("Last snapshot", s.discovered ? NEVER : !snaps ? "Loading..." : last ? when(new Date(last.created)) : "None yet",
-          btn("snap", "Take snapshot", () => snapshot(s), { class: "btn small", disabled: busy() || s.discovered }))));
+          btn("snap", "Take snapshot", () => snapshot(s), { class: "btn small", disabled: busy() || s.discovered })),
+        row("Remove from Hyper Stack", "You choose what happens to its files",
+          btn("remove", "Remove project", () => remove(s), { class: "btn small", disabled: busy() }))));
   }
 
   function database(s) {

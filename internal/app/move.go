@@ -61,10 +61,12 @@ func (a *App) rewriteMovedPaths(oldRoot, newRoot string) (int, error) {
 	if err != nil {
 		return changed, err
 	}
-	for i, p := range st.Autostart {
-		if np, ok := rewriteUnder(p, oldRoot, newRoot); ok {
-			st.Autostart[i] = np
-			changed++
+	for _, list := range [][]string{st.Autostart, st.Removed} {
+		for i, p := range list {
+			if np, ok := rewriteUnder(p, oldRoot, newRoot); ok {
+				list[i] = np
+				changed++
+			}
 		}
 	}
 	if err := a.P.SaveSettings(st); err != nil {

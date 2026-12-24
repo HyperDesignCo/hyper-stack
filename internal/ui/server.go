@@ -414,6 +414,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		s.startJob(w, "Remove "+in.Name, func(ctx context.Context, a *app.App) error { return a.ForgetSite(ctx, in.Name) })
 	}))
+	mux.HandleFunc("/api/remove", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in app.Removal
+		if !decode(w, r, &in) {
+			return
+		}
+		site, err := a.CheckRemoval(in)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		s.startJob(w, "Remove "+site.Name, func(ctx context.Context, a *app.App) error { return a.RemoveProject(ctx, in) })
+	}))
 	mux.HandleFunc("/api/db-open", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Name string }
 		if !decode(w, r, &in) {

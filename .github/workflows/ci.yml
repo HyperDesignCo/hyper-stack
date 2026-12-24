@@ -321,6 +321,53 @@ jobs:
             [ "$(/usr/bin/curl -sSk -m 20 -o /dev/null -w "%{http_code}" --resolve "$d.test:$port:127.0.0.1" "https://$d.test:$port/")" = 200 ] || { tail -40 "$HS"/www/*/storage/logs/laravel.log; exit 1; }
           done
 
+      - name: Remove projects, with and without their files
+        run: |
+          mkdir -p ci-remove
+          cat > ci-remove/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+          	"path/filepath"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	for _, r := range []app.Removal{
+          		{Root: filepath.Join(a.P.WWW, "fresh-one"), Folder: true, Database: true},
+          		{Root: filepath.Join(a.P.WWW, "Cloned_Shop")},
+          	} {
+          		if err := a.RemoveProject(context.Background(), r); err != nil {
+          			panic(err)
+          		}
+          	}
+          	for _, s := range a.State(context.Background()).Sites {
+          		if s.Name == "fresh-one" || s.Name == "cloned-shop" {
+          			panic(s.Name + " is still in the list")
+          		}
+          	}
+          	for db, want := range map[string]bool{"fresh_one": false, "cloned_shop": true} {
+          		if n, err := a.RT.TableCount(context.Background(), db); err != nil || (n > 0) != want {
+          			panic(db)
+          		}
+          	}
+          }
+          GO
+          go run ./ci-remove
+          rm -r ci-remove
+          test ! -e "$HS/www/fresh-one"
+          test -f "$HS/www/Cloned_Shop/artisan"
+          ls "$HS/snapshots/fresh_one" | grep before-removal
+          ! grep -E "fresh-one|cloned-shop" /etc/hosts
+
       - name: Doctor and connection details
         run: |
           ./hyper doctor
