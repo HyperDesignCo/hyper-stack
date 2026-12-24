@@ -223,3 +223,13 @@ func TestProjectPageRefusesOtherFolders(t *testing.T) {
 		t.Errorf("the logs of any folder can be read: %d", w.Code)
 	}
 }
+
+func TestJobWriteKeepsWindowsLines(t *testing.T) {
+	j := &job{}
+	for _, part := range []string{"Downloading\r\n", "10%\r", "90%\r", "\nerror 7\r", "\n"} { // split anywhere
+		_, _ = j.Write([]byte(part))
+	}
+	if got := j.snapshot().Log; got != "Downloading\n90%\nerror 7" {
+		t.Errorf("log: %q", got)
+	}
+}

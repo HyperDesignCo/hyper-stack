@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -119,4 +120,14 @@ func TestLiveLaravelAndClone(t *testing.T) {
 		}
 		t.Log(err)
 	})
+}
+
+func TestComposerErrorNamesAFailedDownload(t *testing.T) {
+	for code, download := range map[string]bool{"100": true, "2": false} {
+		name, args := shellCommand("exit " + code)
+		err := composerError("not created", exec.Command(name, args...).Run())
+		if strings.Contains(err.Error(), "internet connection") != download {
+			t.Errorf("exit %s: %v", code, err)
+		}
+	}
 }

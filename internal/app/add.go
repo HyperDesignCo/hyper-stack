@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -174,9 +175,19 @@ func (a *App) newLaravel(ctx context.Context, root string) error {
 	in := Site{PHP: project.DefaultPHP, Root: filepath.Dir(root)}
 	// The folder name holds letters, digits, dots and dashes only.
 	if err := a.runShell(ctx, in, "composer create-project --no-interaction --no-ansi --no-progress --prefer-dist laravel/laravel "+filepath.Base(root)); err != nil {
-		return fmt.Errorf("the new project was not created: %w. See the details", err)
+		return composerError("the new project was not created", err)
 	}
 	return nil
+}
+
+// composerError explains a failed Composer command. Composer ends with 100 when
+// it could not download something.
+func composerError(what string, err error) error {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 100 {
+		return fmt.Errorf("%s: a download failed. Check the internet connection and try again: %w", what, err)
+	}
+	return fmt.Errorf("%s: %w. See the details", what, err)
 }
 
 func (a *App) preparePHP(ctx context.Context, version string, extensions []string) error {
@@ -222,7 +233,7 @@ func (a *App) Prepare(ctx context.Context, root string, tables bool) error {
 		}
 		a.say("Installing the PHP packages")
 		if err := a.runShell(ctx, site, "composer install --no-interaction --no-ansi --no-progress --prefer-dist"); err != nil {
-			return fmt.Errorf("the PHP packages were not installed: %w. See the details", err)
+			return composerError("the PHP packages were not installed", err)
 		}
 	}
 	var later []string // what went wrong without stopping the project
