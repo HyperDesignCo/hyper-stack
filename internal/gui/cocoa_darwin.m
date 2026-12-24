@@ -68,7 +68,7 @@ static NSURL *pageURL;
 static WKWebView *web;
 static NSURL *panelURL;
 static WKWebView *panelWeb;   // created the first time the panel opens
-static NSPopover *panel;
+static NSPopover *popover;
 static NSTimeInterval panelClosed; // when it last closed
 static BOOL pageReady;
 static NSString *reviewRoot;  // a project folder to show once the page is ready
@@ -116,21 +116,21 @@ static NSMenu *statusMenu(void);
 }
 - (void)panelMessage:(NSString *)s {
     if ([s hasPrefix:@"theme:"]) {
-        if ([s hasSuffix:@":system"]) panel.appearance = nil;
-        else panel.appearance = [NSAppearance appearanceNamed:[s hasPrefix:@"theme:dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        if ([s hasSuffix:@":system"]) popover.appearance = nil;
+        else popover.appearance = [NSAppearance appearanceNamed:[s hasPrefix:@"theme:dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
         [self keepPageOnSystem];
     } else if ([s hasPrefix:@"height:"]) {
         CGFloat h = MIN(MAX([[s substringFromIndex:7] doubleValue], 160), 640);
-        panel.contentSize = NSMakeSize(360, h);
+        popover.contentSize = NSMakeSize(360, h);
     } else if ([s hasPrefix:@"ready:"]) {
         act(@"panelready", [s substringFromIndex:6]);
     } else if ([s isEqualToString:@"hide"]) {
-        [panel performClose:nil];
+        [popover performClose:nil];
     } else if ([s isEqualToString:@"show"]) {
-        [panel performClose:nil];
+        [popover performClose:nil];
         hs_show();
     } else if ([s hasPrefix:@"review:"]) {
-        [panel performClose:nil];
+        [popover performClose:nil];
         reviewRoot = [s substringFromIndex:7];
         hs_show();
         [self showReview];
@@ -151,34 +151,34 @@ static NSMenu *statusMenu(void);
 - (void)iconClicked:(NSStatusBarButton *)b {
     NSEvent *e = NSApp.currentEvent;
     if (e.type == NSEventTypeRightMouseUp || (e.modifierFlags & NSEventModifierFlagControl)) {
-        [panel performClose:nil];
+        [popover performClose:nil];
         statusItem.menu = statusMenu(); // while it has a menu, a click opens that
         [b performClick:nil];
         statusItem.menu = nil;
         return;
     }
-    if (panel.shown) {
-        [panel performClose:nil];
+    if (popover.shown) {
+        [popover performClose:nil];
         return;
     }
     // Pressing the button already closed it, as a click outside the panel does.
     if (NSProcessInfo.processInfo.systemUptime - panelClosed < 0.4) return;
-    if (!panel) makePanel();
+    if (!popover) makePanel();
     [NSApp activateIgnoringOtherApps:YES]; // so that a click elsewhere closes it, and keys reach it
-    [panel showRelativeToRect:b.bounds ofView:b preferredEdge:NSRectEdgeMinY];
+    [popover showRelativeToRect:b.bounds ofView:b preferredEdge:NSRectEdgeMinY];
     [panelWeb.window makeFirstResponder:panelWeb];
 }
 // The page asks what the system uses. A window with an appearance of its own
 // would answer for it, so the page is given the system's one then.
 - (void)keepPageOnSystem {
     web.appearance = win.appearance ? NSApp.effectiveAppearance : nil;
-    panelWeb.appearance = panel.appearance ? NSApp.effectiveAppearance : nil;
+    panelWeb.appearance = popover.appearance ? NSApp.effectiveAppearance : nil;
 }
 - (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self keepPageOnSystem]; }
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
     if (v == panelWeb) {
-        [panel performClose:nil];
-        panel = nil; // tried again the next time
+        [popover performClose:nil];
+        popover = nil; // tried again the next time
         panelWeb = nil;
         hs_show();
         return;
@@ -319,14 +319,14 @@ static WKWebView *makePage(NSRect frame, NSURL *url) {
 }
 
 static void makePanel(void) {
-    panel = [NSPopover new];
-    panel.delegate = ctl;
-    panel.behavior = NSPopoverBehaviorTransient; // a click anywhere else closes it
-    panel.contentSize = NSMakeSize(360, 480);
+    popover = [NSPopover new];
+    popover.delegate = ctl;
+    popover.behavior = NSPopoverBehaviorTransient; // a click anywhere else closes it
+    popover.contentSize = NSMakeSize(360, 480);
     panelWeb = makePage(NSMakeRect(0, 0, 360, 480), panelURL);
     NSViewController *c = [NSViewController new];
     c.view = panelWeb;
-    panel.contentViewController = c;
+    popover.contentViewController = c;
 }
 
 static void buildPageWindow(void) {
