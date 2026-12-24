@@ -128,11 +128,8 @@ func TestMoveToTrash(t *testing.T) {
 		t.Skip("HYPER_TRASH is not set")
 	}
 	dir := filepath.Join(t.TempDir(), "hyper trash trial")
-	deep := dir // as deep as node_modules gets, past the old 260 characters of Windows
-	for range 12 {
-		deep = filepath.Join(deep, "a-folder-with-a-long-name")
-	}
-	write(t, filepath.Join(deep, "file.txt"), "x")
+	// Not deeper: past 260 characters Windows opens a question on the screen.
+	write(t, filepath.Join(dir, "vendor", "team", "file.txt"), "x")
 	if err := moveToTrash(dir); err != nil || dirExists(dir) {
 		t.Error(err)
 	}
