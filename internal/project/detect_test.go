@@ -100,7 +100,7 @@ func TestDetectPHP(t *testing.T) {
 	t.Run("needs a PHP we do not offer", func(t *testing.T) {
 		d := t.TempDir()
 		write(t, d, "composer.json", `{"require":{"php":"^9.0"}}`)
-		if got := DetectPHP(d); got != "8.4" {
+		if got := DetectPHP(d); got != "8.5" {
 			t.Fatalf("got %s", got)
 		}
 	})

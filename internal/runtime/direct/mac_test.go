@@ -164,7 +164,7 @@ func TestMacArchitectures(t *testing.T) {
 func TestMacDownloadsAreAllPinned(t *testing.T) {
 	for _, goarch := range []string{"arm64", "amd64"} {
 		a, _ := macArchFor(goarch)
-		for _, v := range []string{"8.0", "8.1", "8.2", "8.3", "8.4"} {
+		for _, v := range []string{"8.0", "8.1", "8.2", "8.3", "8.4", "8.5"} {
 			cli, fpm, ok := StaticPHP(v, a)
 			if !ok {
 				t.Fatalf("PHP %s (%s) must be available on macOS", v, goarch)

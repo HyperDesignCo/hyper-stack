@@ -103,7 +103,7 @@ type ver struct{ major, minor int }
 
 func (a ver) less(b ver) bool { return a.major < b.major || (a.major == b.major && a.minor < b.minor) }
 
-var supportedVers = []ver{{7, 4}, {8, 0}, {8, 1}, {8, 2}, {8, 3}, {8, 4}}
+var supportedVers = []ver{{7, 4}, {8, 0}, {8, 1}, {8, 2}, {8, 3}, {8, 4}, {8, 5}}
 
 // DetectPHP picks the lowest supported PHP that satisfies composer.json and
 // every package in composer.lock. (Only the lower bounds matter here: a

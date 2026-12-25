@@ -50,7 +50,7 @@ func TestIniLoadsXdebug(t *testing.T) {
 }
 
 func TestEveryWindowsPHPHasAnXdebug(t *testing.T) {
-	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"} {
+	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"} {
 		a, ok := XdebugWindows(v)
 		if !ok || len(a.Checksum) != 64 || !strings.Contains(a.URL, "-"+v+"-") || !strings.Contains(a.URL, "nts") {
 			t.Errorf("PHP %s: %+v", v, a)
@@ -66,7 +66,7 @@ func TestWorkersLeaveTheXdebugPortFree(t *testing.T) {
 	}
 	r.S.PHP.Xdebug = config.XdebugTrigger
 	seen := map[int]bool{config.XdebugPort: true}
-	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"} {
+	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"} {
 		for i := 0; i < FPMWorkers; i++ {
 			p := r.FPMPort(v, i)
 			if seen[p] {

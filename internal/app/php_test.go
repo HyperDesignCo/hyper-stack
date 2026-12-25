@@ -117,7 +117,7 @@ func TestProjectPHPReportsWhereTheVersionCameFrom(t *testing.T) {
 		t.Errorf("a Laravel 5.8 style project should be detected as 7.4: %+v", info)
 	}
 	// There is no PHP 7.4 for macOS, so it must not be offered there.
-	want := []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"}
+	want := []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
 	if runtime.GOOS == "darwin" {
 		want = want[1:]
 	}

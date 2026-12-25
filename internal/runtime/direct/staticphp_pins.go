@@ -13,6 +13,7 @@ var staticPHPPatch = map[string]string{
 	"8.2": "8.2.32",
 	"8.3": "8.3.32",
 	"8.4": "8.4.23",
+	"8.5": "8.5.8",
 }
 
 // staticPHPSHA256 maps each pinned archive file to its SHA-256.
@@ -37,4 +38,8 @@ var staticPHPSHA256 = map[string]string{
 	"php-8.4.23-cli-macos-x86_64.tar.gz":  "be88a71134d43e8800946f8372da931ee1796c400a1fb4cf2afd718644251ffc",
 	"php-8.4.23-fpm-macos-aarch64.tar.gz": "1a417db44f0eb0b40a9f8cd862f24ecfabdea87f85863f30d218c4876bb688ef",
 	"php-8.4.23-fpm-macos-x86_64.tar.gz":  "67bbb7f2b2543d45c8a4ab0e4759fbd956530e87fba47a00505c06f09c9b9950",
+	"php-8.5.8-cli-macos-aarch64.tar.gz":  "5e5032e8244a2367b1e8a9c70ff6f793dee7433966c9291da85fadf2167cd55f",
+	"php-8.5.8-cli-macos-x86_64.tar.gz":   "d5a9a505ebce66c7f6b4f4e16629c36f385f2d360df915875722d67fe8bb2161",
+	"php-8.5.8-fpm-macos-aarch64.tar.gz":  "1d994fbc4e49015a7cd4ad4fcb7c03e7e219f65fdb14e5e33ef1c44d928368e9",
+	"php-8.5.8-fpm-macos-x86_64.tar.gz":   "57cdce953a8392e655a800908eb5e8fa61e2b7d795b8e7d3f354b3d81939563d",
 }

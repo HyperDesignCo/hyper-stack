@@ -97,6 +97,7 @@ var xdebugBuilds = map[string]struct{ file, sha256 string }{
 	"8.2": {"php_xdebug-" + XdebugVersion + "-8.2-nts-vs16-x86_64.dll", "b449eda7eeefc80c651fac334582c5f0877cd72cfe55fc1c5f0f98bf6a4edb94"},
 	"8.3": {"php_xdebug-" + XdebugVersion + "-8.3-nts-vs16-x86_64.dll", "4c80487592484c36d21a7006a53738dfc07884fc6867720ddc5c11559371cdce"},
 	"8.4": {"php_xdebug-" + XdebugVersion + "-8.4-nts-vs17-x86_64.dll", "a94d4fcfe4086a300b2decaf7c04e59f4981aa5e56992d48b55c5e49dfd9b9ee"},
+	"8.5": {"php_xdebug-" + XdebugVersion + "-8.5-nts-vs17-x86_64.dll", "0a0d52bf276dad7e5f90ac30a5110b3119d291b20c118be0cb7f5752064f1811"},
 }
 
 // XdebugWindows returns the Xdebug build for a PHP version.

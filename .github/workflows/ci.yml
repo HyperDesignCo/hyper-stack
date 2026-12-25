@@ -185,6 +185,16 @@ jobs:
           ./hyper php 8.1 blog
           /usr/bin/curl -sS https://blog.test:8443/ | tee out81.txt
           grep -q "PHP 8.1" out81.txt
+          ./hyper php 8.5 blog
+          /usr/bin/curl -sS https://blog.test:8443/ | tee out85.txt
+          grep -q "PHP 8.5" out85.txt
+          "$HS/bin/php/8.5/php" -v
+          "$HS/bin/php/8.5/php" -m > mods85.txt 2>&1
+          if grep -i "warning" mods85.txt; then exit 1; fi
+          for e in bcmath ctype curl dom exif fileinfo gd intl mbstring openssl pdo_mysql sodium tokenizer xml zip \
+                   bz2 ftp gmp pgsql soap sockets xsl redis apcu imagick; do
+            grep -qix "$e" mods85.txt || { echo "PHP 8.5 has no $e"; exit 1; }
+          done
           ./hyper php 8.3 blog
           /usr/bin/curl -sS https://blog.test:8443/ | grep -q "PHP 8.3"
 

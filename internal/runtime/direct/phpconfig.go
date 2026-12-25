@@ -99,7 +99,7 @@ func (r *Runtime) xdebugLoaded(version string) string {
 // ones (they came from a project's hyper.json).
 func (r *Runtime) ExtraExtensions(version string) []string {
 	base := map[string]bool{"gd2": true} // PHP 7's name for gd
-	for _, e := range BaseExtensions {
+	for _, e := range r.defaultExtensions(version) {
 		base[e] = true
 	}
 	b, _ := os.ReadFile(filepath.Join(r.phpDir(version), "php.ini"))
