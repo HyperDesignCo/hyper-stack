@@ -126,9 +126,9 @@ func (p *panel) show() {
 	p.place()
 	p.mw.Show()
 	_ = p.web.Show()
-	p.web.Resize()
+	resizePage(p.web, p.mw)
 	win.SetForegroundWindow(p.mw.Handle())
-	p.web.Focus()
+	focusPage(p.web)
 }
 
 func (p *panel) hide() {
@@ -152,7 +152,7 @@ func (p *panel) place() {
 	width, gap := px(panelWidth), px(panelGap)
 	x, y, height := panelSpot(p.at, area, width, px(p.height), gap)
 	win.SetWindowPos(h, 0, x, y, width, height, flags)
-	p.web.Resize()
+	resizePage(p.web, p.mw)
 	_ = p.web.NotifyParentWindowPositionChanged()
 }
 
