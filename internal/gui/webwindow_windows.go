@@ -79,13 +79,13 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 	})
 	w.mw.BoundsChanged().Attach(func() {
 		if w.web != nil && !win32Minimized(w.mw) {
-			w.web.Resize()
+			resizePage(w.web, w.mw)
 			_ = w.web.NotifyParentWindowPositionChanged() // keeps menus and tooltips in place
 		}
 	})
 	w.mw.Activating().Attach(func() {
 		if w.web != nil {
-			w.web.Focus()
+			focusPage(w.web)
 		}
 	})
 	watchShowEvent(&w.quitting, w.show)
@@ -109,12 +109,15 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 func (w *webWindow) show() {
 	walk.App().Synchronize(func() {
 		w.mw.Show()
+		if win32Minimized(w.mw) {
+			win.ShowWindow(w.mw.Handle(), win.SW_RESTORE)
+		}
 		if w.web == nil {
 			w.load()
 		}
 		if w.web.GetController() != nil {
 			_ = w.web.Show()
-			w.web.Resize()
+			resizePage(w.web, w.mw)
 		}
 		_ = w.mw.Activate()
 	})
@@ -156,8 +159,28 @@ func embedPage(web *edge.Chromium, mw *walk.MainWindow, url string, message func
 	if systemDark() {
 		web.SetBackgroundColour(0x23, 0x24, 0x28, 255)
 	}
-	web.Resize()
+	resizePage(web, mw)
 	web.Navigate(url)
+}
+
+// focusPage and resizePage do what Chromium's Focus and Resize do, except that
+// those end the whole program on any error. Moving the focus is refused while the
+// window is minimized or disabled, and a minimized window can be activated.
+func focusPage(web *edge.Chromium) {
+	if c := web.GetController(); c != nil {
+		_ = c.MoveFocus(edge.COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
+	}
+}
+
+func resizePage(web *edge.Chromium, mw *walk.MainWindow) {
+	c := web.GetController()
+	var r win.RECT
+	if c == nil || !win.GetClientRect(mw.AsContainerBase().Handle(), &r) {
+		return
+	}
+	if err := c.PutBounds(edge.Rect{Left: r.Left, Top: r.Top, Right: r.Right, Bottom: r.Bottom}); err != nil {
+		fmt.Fprintln(os.Stderr, "window: size:", err)
+	}
 }
 
 // message handles what the page tells the window.
