@@ -39,7 +39,7 @@ var (
 
 	// 7.4, 8.0 and 8.1 exist so an old project can run as it is and be upgraded
 	// one step at a time (Laravel 5.8 to 8 need 7.4, 9 and 10 need 8.1).
-	phpVersions = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"}
+	phpVersions = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
 	services    = []string{"redis", "mailpit"}
 )
 

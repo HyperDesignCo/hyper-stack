@@ -335,7 +335,7 @@ func (a *App) sites() []Site {
 // Up brings the project in dir online.
 func (a *App) Up(ctx context.Context, dir string) error {
 	root, _ := filepath.Abs(dir)
-	cfg, auto, err := project.Resolve(root)
+	cfg, auto, err := a.resolve(root)
 	if err != nil {
 		return err
 	}
@@ -560,7 +560,7 @@ func (a *App) checkPorts() error {
 // Down stops the project's workers; with all, also the shared services.
 func (a *App) Down(ctx context.Context, dir string, all bool) error {
 	if dir != "" {
-		if cfg, _, err := project.Resolve(dir); err == nil {
+		if cfg, _, err := a.resolve(dir); err == nil {
 			if s, ok := a.loadSite(cfg.Name); ok {
 				if err := a.stopWorkers(s); err != nil {
 					return err
@@ -639,7 +639,7 @@ func (a *App) Status(ctx context.Context) error {
 
 // DBOpen opens phpMyAdmin on the project's database.
 func (a *App) DBOpen(ctx context.Context, dir string) error {
-	cfg, _, err := project.Resolve(dir)
+	cfg, _, err := a.resolve(dir)
 	if err != nil {
 		return err
 	}

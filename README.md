@@ -1,6 +1,6 @@
 # Hyper Stack
 
-A Laragon/XAMPP-style local environment for Hyper Design developers on Windows and macOS. You pick **one folder** at install time. PHP 7.4 to 8.4, nginx, MySQL 8, phpMyAdmin, Composer and Node go inside it, plus a **`www`** folder: every project you put in `www` is served at `https://<folder>.test`, with trusted HTTPS and no configuration.
+A Laragon/XAMPP-style local environment for Hyper Design developers on Windows and macOS. You pick **one folder** at install time. PHP 7.4 to 8.5, nginx, MySQL 8, phpMyAdmin, Composer and Node go inside it, plus a **`www`** folder: every project you put in `www` is served at `https://<folder>.test`, with trusted HTTPS and no configuration.
 
 Status: **Windows and macOS are supported.** The macOS version is tested on every commit on a real GitHub macOS (Apple Silicon) machine: install, trusted HTTPS, PHP switching, moving the install and uninstall. See [macOS](#macos) for what differs.
 
@@ -106,6 +106,8 @@ Add a `hyper.json` only when you need more control (a specific PHP version or ex
 Redis and Mailpit are downloaded the first time a project needs them (or list them in `hyper.json`: `"services": ["redis", "mailpit"]`). Mailpit's inbox is at `http://127.0.0.1:8025` (`hyper mail`, or **Mail inbox** in the window).
 
 First-time `setup` commands come from the project's own repository, so **Start all never runs them**. Start such a project on its own (the window shows the commands and asks you to confirm; on the command line `cd` into it and run `hyper up`).
+
+PHP 8.5 comes with everything Laravel and its usual packages use, with nothing to list: `redis`, `imagick`, `apcu`, `pgsql`, `soap`, `sockets`, `gmp`, `bz2`, `ftp` and `xsl`, next to the ones every version has. `pdo_pgsql` is there on Windows only.
 
 ### Upgrading an old project (for example Laravel 5.8 to 12)
 

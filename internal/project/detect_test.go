@@ -44,6 +44,9 @@ func TestLowerBound(t *testing.T) {
 		{"*", ver{}, false},
 		{"", ver{}, false},
 		{"^7.4|^8.0", ver{7, 4}, true},
+		{"8.1 - 8.6", ver{8, 1}, true}, // nette/utils, in every Laravel
+		{"7.4 - 8.0 || 8.2 - 8.5", ver{7, 4}, true},
+		{">= 8.2 < 8.4", ver{8, 2}, true},
 	}
 	for _, c := range cases {
 		got, ok := lowerBound(c.in)
@@ -100,7 +103,7 @@ func TestDetectPHP(t *testing.T) {
 	t.Run("needs a PHP we do not offer", func(t *testing.T) {
 		d := t.TempDir()
 		write(t, d, "composer.json", `{"require":{"php":"^9.0"}}`)
-		if got := DetectPHP(d); got != "8.4" {
+		if got := DetectPHP(d); got != "8.5" {
 			t.Fatalf("got %s", got)
 		}
 	})

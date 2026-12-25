@@ -48,7 +48,7 @@ func TestPHPVersionsNeverShareWorkerPorts(t *testing.T) {
 	r := &Runtime{}
 	r.S.FPMBasePort = 9000
 	seen := map[int]string{}
-	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"} {
+	for _, v := range []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"} {
 		for i := 0; i < FPMWorkers; i++ {
 			p := r.FPMPort(v, i)
 			if other, clash := seen[p]; clash {
@@ -58,7 +58,7 @@ func TestPHPVersionsNeverShareWorkerPorts(t *testing.T) {
 		}
 	}
 	// installs made before 7.x existed keep exactly the ports they had
-	for v, want := range map[string]int{"8.2": 9020, "8.3": 9030, "8.4": 9040} {
+	for v, want := range map[string]int{"8.2": 9020, "8.3": 9030, "8.4": 9040, "8.5": 9050} {
 		if got := r.FPMPort(v, 0); got != want {
 			t.Errorf("PHP %s moved from port %d to %d", v, want, got)
 		}

@@ -11,8 +11,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/hyperdesign/hyper-stack/internal/project"
 )
 
 // A snapshot is a compressed copy of a project's database, kept in
@@ -38,7 +36,7 @@ func (a *App) snapDir(db string) string { return filepath.Join(a.P.Root, "snapsh
 
 // ProjectDB is the database of the project in dir.
 func (a *App) ProjectDB(dir string) (string, error) {
-	cfg, _, err := project.Resolve(dir)
+	cfg, _, err := a.resolve(dir)
 	if err != nil {
 		return "", err
 	}

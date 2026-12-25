@@ -19,7 +19,7 @@ openssl.cafile = "{{.CABundle}}"
 {{end}}
 {{range .Extensions}}extension={{.}}
 {{end}}
-{{if not .Static}}zend_extension=opcache
+{{if .OpcacheFile}}zend_extension=opcache
 {{end}}{{if .Xdebug}}zend_extension="{{.Xdebug}}"
 {{end}}
 [opcache]

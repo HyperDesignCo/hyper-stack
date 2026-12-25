@@ -183,6 +183,10 @@ func (r *Runtime) EnsurePHP(ctx context.Context, version string, extra []string)
 			return rt.PHPInstall{}, err
 		}
 	}
+	if err := r.ensureAddons(version); err != nil {
+		// A project should still start: the next start tries again.
+		r.Log("Some extensions of PHP %s are not ready: %v", version, err)
+	}
 	if r.S.PHP.XdebugOn() {
 		// Offline, a project should still start: it just has no debugger yet.
 		if err := r.EnsureXdebug(ctx, version); err != nil {
@@ -208,7 +212,7 @@ func (r *Runtime) writePHPIni(version string, extra []string) error {
 	}
 	seen := map[string]bool{}
 	var enable []string
-	for _, e := range append(append([]string{}, BaseExtensions...), extra...) {
+	for _, e := range append(r.defaultExtensions(version), extra...) {
 		if seen[e] {
 			continue
 		}
@@ -258,6 +262,8 @@ func (r *Runtime) writePHPIni(version string, extra []string) error {
 		"Xdebug":     filepath.ToSlash(xdebug),
 		"XdebugPort": config.XdebugPort,
 		"Static":     isMac(), // a static PHP has its extensions built in
+		// From PHP 8.5 on OPcache is part of PHP itself, and loading it is an error.
+		"OpcacheFile": fileExists(filepath.Join(ext, "php_opcache.dll")),
 	})
 	if err != nil {
 		return err

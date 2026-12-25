@@ -8,8 +8,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-
-	"github.com/hyperdesign/hyper-stack/internal/project"
 )
 
 // Removal says what to remove together with a project's place in the list.
@@ -93,7 +91,7 @@ func (a *App) databaseRemovable(site Site) error {
 		}
 	}
 	for _, dir := range a.allFolders() { // also those that were never started, or removed from the list
-		if cfg, _, err := project.Resolve(dir); err == nil {
+		if cfg, _, err := a.resolve(dir); err == nil {
 			if err := used(dir, cfg.Database.Name); err != nil {
 				return err
 			}

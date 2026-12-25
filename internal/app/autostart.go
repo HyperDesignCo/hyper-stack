@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/hyperdesign/hyper-stack/internal/config"
-	"github.com/hyperdesign/hyper-stack/internal/project"
 	"github.com/hyperdesign/hyper-stack/internal/selfinstall"
 )
 
@@ -97,7 +96,7 @@ func (a *App) SetProjectAutostart(arg string, on bool) error {
 		if !dirExists(root) {
 			return fmt.Errorf("%s is not a folder", root)
 		}
-		if _, _, err := project.Resolve(root); err != nil {
+		if _, _, err := a.resolve(root); err != nil {
 			return fmt.Errorf("this folder cannot be started, so it cannot start at login: %w", err)
 		}
 	}

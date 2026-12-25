@@ -10,14 +10,13 @@ import (
 
 	"github.com/hyperdesign/hyper-stack/internal/certs"
 	"github.com/hyperdesign/hyper-stack/internal/process"
-	"github.com/hyperdesign/hyper-stack/internal/project"
 	rt "github.com/hyperdesign/hyper-stack/internal/runtime"
 	"github.com/hyperdesign/hyper-stack/internal/runtime/direct"
 )
 
 // ProjectName is the name of the project in dir.
 func (a *App) ProjectName(dir string) (string, error) {
-	cfg, _, err := project.Resolve(dir)
+	cfg, _, err := a.resolve(dir)
 	if err != nil {
 		return "", err
 	}

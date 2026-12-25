@@ -9,8 +9,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-
-	"github.com/hyperdesign/hyper-stack/internal/project"
 )
 
 // Discovered is a folder in www that is not started yet.
@@ -60,7 +58,7 @@ func (a *App) Discover() []Discovered {
 			continue
 		}
 		d := Discovered{Root: dir, Name: filepath.Base(dir)}
-		cfg, auto, err := project.Resolve(dir)
+		cfg, auto, err := a.resolve(dir)
 		if err != nil {
 			d.Error = firstLine(err.Error())
 			out = append(out, d)
