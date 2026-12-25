@@ -24,6 +24,7 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/config"
 	"github.com/hyperdesign/hyper-stack/internal/project"
+	"github.com/hyperdesign/hyper-stack/internal/update"
 )
 
 //go:embed web
@@ -40,13 +41,15 @@ type Server struct {
 	token  string
 	port   int
 	jobs   *jobManager
+
+	openURL func(string) error
 }
 
 // New creates a Server with a fresh random token.
 func New(f Factory) *Server {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
-	return &Server{newApp: f, token: hex.EncodeToString(b), jobs: newJobManager()}
+	return &Server{newApp: f, token: hex.EncodeToString(b), jobs: newJobManager(), openURL: OpenBrowser}
 }
 
 // Token is the access token.
@@ -73,6 +76,12 @@ func (s *Server) URL() string {
 	return fmt.Sprintf("http://127.0.0.1:%d/?t=%s", s.port, s.token)
 }
 
+// WindowURL is like URL, for the page shown inside the native window.
+func (s *Server) WindowURL() string { return s.URL() + "&window=1" }
+
+// PanelURL is like URL, for the panel of the tray icon.
+func (s *Server) PanelURL() string { return s.URL() + "&panel=1" }
+
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -82,7 +91,14 @@ func (s *Server) Handler() http.Handler {
 		if t := r.URL.Query().Get("t"); t != "" {
 			if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
 				http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode}) //nolint:gosec // plain http on 127.0.0.1, where a Secure cookie would never be sent
-				http.Redirect(w, r, "/", http.StatusFound)
+				to := "/"
+				if r.URL.Query().Has("window") {
+					to = "/window/" // the page shown inside the native window
+				}
+				if r.URL.Query().Has("panel") {
+					to = "/window/panel.html"
+				}
+				http.Redirect(w, r, to, http.StatusFound)
 				return
 			}
 			http.Error(w, "invalid token", http.StatusForbidden)
@@ -142,7 +158,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/state", s.read(func(a *app.App, r *http.Request) (any, error) {
-		return a.State(r.Context()), nil
+		st := a.State(r.Context())
+		st.HyperVerStr = update.Current
+		return st, nil
 	}))
 	mux.HandleFunc("/api/doctor", s.read(func(a *app.App, r *http.Request) (any, error) {
 		return a.Checks(r.Context()), nil
@@ -150,6 +168,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/logs", s.read(func(a *app.App, r *http.Request) (any, error) {
 		txt, err := a.TailLog(r.URL.Query().Get("file"), 300)
 		return map[string]string{"text": txt}, err
+	}))
+	mux.HandleFunc("/api/project-logs", s.read(func(a *app.App, r *http.Request) (any, error) {
+		return a.ProjectLogs(r.URL.Query().Get("root"))
+	}))
+	mux.HandleFunc("/api/project-log", s.read(func(a *app.App, r *http.Request) (any, error) {
+		return a.ProjectLog(r.URL.Query().Get("root"), r.URL.Query().Get("id"))
 	}))
 	mux.HandleFunc("/api/job", func(w http.ResponseWriter, r *http.Request) {
 		j, ok := s.jobs.get(r.URL.Query().Get("id"))
@@ -175,17 +199,28 @@ func (s *Server) routes(mux *http.ServeMux) {
 		if !decode(w, r, &in) {
 			return
 		}
-		if !a.P.Configured {
-			abs, err := config.ValidateInstallDir(in.Dir)
-			if err != nil {
-				writeErr(w, http.StatusBadRequest, err)
-				return
-			}
-			in.Dir = abs
+		ports := app.Ports{HTTP: in.HTTP, HTTPS: in.HTTPS, MySQL: in.MySQL}
+		dir, err := a.CheckInstall(in.Dir, ports)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
 		}
-		s.startJob(w, "Install Hyper Stack", func(ctx context.Context, a *app.App) error {
-			return a.InstallTo(ctx, in.Dir, app.Ports{HTTP: in.HTTP, HTTPS: in.HTTPS, MySQL: in.MySQL})
-		})
+		s.startJob(w, "Install Hyper Stack", func(ctx context.Context, a *app.App) error { return a.InstallTo(ctx, dir, ports) })
+	}))
+	mux.HandleFunc("/api/install-ports", s.read(func(a *app.App, _ *http.Request) (any, error) {
+		p, taken := a.FreePorts()
+		return map[string]any{"http": p.HTTP, "https": p.HTTPS, "mysql": p.MySQL, "taken": taken}, nil
+	}))
+	mux.HandleFunc("/api/install-folder", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		p, err := pickFolder(r.Context())
+		if err == nil && p != "" {
+			p, err = config.InstallDirIn(p)
+		}
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, map[string]string{"path": p})
 	}))
 	mux.HandleFunc("/api/php", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Path, Version string }
@@ -248,6 +283,54 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
+	// The native window has no tabs: pages open in the user's own browser. Only
+	// addresses this program knows can be opened, never one sent by the page.
+	mux.HandleFunc("/api/open", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in struct {
+			Name      string
+			Dashboard bool
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		u := s.URL()
+		if !in.Dashboard {
+			var ok bool
+			if u, ok = a.SiteAddress(in.Name); !ok {
+				writeErr(w, http.StatusNotFound, fmt.Errorf("unknown project %q", in.Name))
+				return
+			}
+		}
+		if err := s.openURL(u); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	// Opens a known project's folder, never a path or program chosen by the page.
+	mux.HandleFunc("/api/project-tool", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in struct{ Root, Tool string }
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := a.OpenTool(in.Root, in.Tool); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	mux.HandleFunc("/api/background", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in struct {
+			Name, Task string
+			Enabled    bool
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.startJob(w, "Change what "+in.Name+" runs in the background", func(ctx context.Context, a *app.App) error {
+			return a.SetBackground(ctx, in.Name, in.Task, in.Enabled)
+		})
+	}))
 	mux.HandleFunc("/api/up-all", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Start all projects", func(ctx context.Context, a *app.App) error { return a.UpAll(ctx) })
 	}))
@@ -270,6 +353,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, ins)
+	}))
+	mux.HandleFunc("/api/add", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in app.NewProject
+		if !decode(w, r, &in) {
+			return
+		}
+		root, err := a.CheckNewProject(in)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		s.startJob(w, "Add "+filepath.Base(root), func(ctx context.Context, a *app.App) error { return a.AddProject(ctx, in) })
 	}))
 	mux.HandleFunc("/api/up", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct {
@@ -319,6 +414,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		s.startJob(w, "Remove "+in.Name, func(ctx context.Context, a *app.App) error { return a.ForgetSite(ctx, in.Name) })
 	}))
+	mux.HandleFunc("/api/remove", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		var in app.Removal
+		if !decode(w, r, &in) {
+			return
+		}
+		site, err := a.CheckRemoval(in)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		s.startJob(w, "Remove "+site.Name, func(ctx context.Context, a *app.App) error { return a.RemoveProject(ctx, in) })
+	}))
 	mux.HandleFunc("/api/db-open", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Name string }
 		if !decode(w, r, &in) {
@@ -358,6 +465,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 		})
 	}))
 	s.updateRoutes(mux)
+	s.themeRoutes(mux)
 	mux.HandleFunc("/api/mail", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
 	}))
@@ -425,6 +533,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("/api/doctor-fix", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Apply safe fixes", func(ctx context.Context, a *app.App) error { return a.Doctor(ctx, true) })
+	}))
+	mux.HandleFunc("/api/ports", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in app.Ports
+		if !decode(w, r, &in) {
+			return
+		}
+		s.startJob(w, "Change the ports", func(ctx context.Context, a *app.App) error { return a.SetPorts(ctx, in) })
 	}))
 	mux.HandleFunc("/api/config", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Key, Value string }

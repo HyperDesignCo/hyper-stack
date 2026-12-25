@@ -164,3 +164,72 @@ func TestProjectAutostartAPI(t *testing.T) {
 		t.Errorf("missing X-Hyper must be refused: %d", w.Code)
 	}
 }
+
+func TestWindowPageAndOpen(t *testing.T) {
+	s := testServer(t)
+	var opened []string
+	s.openURL = func(u string) error { opened = append(opened, u); return nil }
+	h := s.Handler()
+	w := do(h, "GET", "/?t="+s.token+"&window=1", "127.0.0.1:7480", nil, "")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/window/" {
+		t.Fatalf("got %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := do(h, "GET", "/?t="+s.token+"&panel=1", "127.0.0.1:7480", nil, ""); w.Header().Get("Location") != "/window/panel.html" {
+		t.Errorf("the panel leads to %q", w.Header().Get("Location"))
+	}
+	if w := do(h, "GET", "/window/panel.html", "127.0.0.1:7480", cookieFor(s), ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "panel.js") {
+		t.Errorf("the panel page: got %d", w.Code)
+	}
+	if w := do(h, "GET", "/window/", "127.0.0.1:7480", nil, ""); w.Code != http.StatusForbidden {
+		t.Errorf("the window page without a token: got %d", w.Code)
+	}
+	if w := do(h, "GET", "/window/", "127.0.0.1:7480", cookieFor(s), ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "window.js") {
+		t.Errorf("the window page: got %d", w.Code)
+	}
+	a, _ := s.newApp(io.Discard)
+	sites := a.P.Sites
+	a.Close()
+	if err := os.MkdirAll(sites, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sites, "shop.json"), []byte(`{"name":"shop","domain":"shop.test"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hdr := cookieFor(s)
+	hdr["X-Hyper"] = "1"
+	for body, code := range map[string]int{`{"name":"nope"}`: 404, `{"name":"https://evil.example"}`: 404, `{"name":"shop"}`: 200} {
+		if w := do(h, "POST", "/api/open", "127.0.0.1:7480", hdr, body); w.Code != code {
+			t.Errorf("%s: got %d, want %d (%s)", body, w.Code, code, w.Body)
+		}
+	}
+	if len(opened) != 1 || !strings.Contains(opened[0], "shop.test") {
+		t.Errorf("opened %v", opened)
+	}
+}
+
+func TestProjectPageRefusesOtherFolders(t *testing.T) {
+	s := testServer(t)
+	h := s.Handler()
+	hdr := cookieFor(s)
+	hdr["X-Hyper"] = "1"
+	other, _ := json.Marshal(t.TempDir())
+	if w := do(h, "POST", "/api/project-tool", "127.0.0.1:7480", hdr, `{"root":`+string(other)+`,"tool":"folder"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("a folder that is not a project was opened: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/project-tool", "127.0.0.1:7480", hdr, ""); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET opens a program: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/project-log?root=C%3A%5C&id=app", "127.0.0.1:7480", hdr, ""); w.Code != http.StatusBadRequest {
+		t.Errorf("the logs of any folder can be read: %d", w.Code)
+	}
+}
+
+func TestJobWriteKeepsWindowsLines(t *testing.T) {
+	j := &job{}
+	for _, part := range []string{"Downloading\r\n", "10%\r", "90%\r", "\nerror 7\r", "\n"} { // split anywhere
+		_, _ = j.Write([]byte(part))
+	}
+	if got := j.snapshot().Log; got != "Downloading\n90%\nerror 7" {
+		t.Errorf("log: %q", got)
+	}
+}

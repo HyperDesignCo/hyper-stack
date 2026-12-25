@@ -5,6 +5,7 @@ package ui
 import (
 	"context"
 	"io"
+	"os"
 
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/gui"
@@ -28,12 +29,21 @@ func (g guiJobs) Snapshot() (title, status, errText, log string) {
 	return s.Title, s.Status, s.Error, s.Log
 }
 
+// NewWindow reports whether to show the window that is a web page.
+// HYPER_NEW_UI=0 brings back the one with native controls.
+func NewWindow() bool { return os.Getenv("HYPER_NEW_UI") != "0" }
+
 // runShell shows the native window (with its tray icon) until the user quits.
 func runShell(srv *Server, show bool, quit func()) error {
-	return gui.Run(gui.Backend{
+	b := gui.Backend{
 		NewApp:  func(out io.Writer) (*app.App, error) { return app.New(out, false) },
 		Jobs:    guiJobs{srv.jobs},
 		OpenURL: OpenBrowser,
 		WebURL:  srv.URL,
-	}, show, quit)
+	}
+	if NewWindow() {
+		b.WindowURL = srv.WindowURL()
+		b.PanelURL = srv.PanelURL()
+	}
+	return gui.Run(b, show, quit)
 }

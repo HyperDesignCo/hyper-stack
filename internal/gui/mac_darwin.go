@@ -4,7 +4,7 @@ package gui
 
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc
-#cgo LDFLAGS: -framework Cocoa
+#cgo LDFLAGS: -framework Cocoa -framework WebKit
 #include <stdlib.h>
 #include "cocoa_darwin.h"
 */
@@ -72,15 +72,27 @@ func goAction(name, arg *C.char) {
 func Run(b Backend, show bool, onQuit func()) error {
 	w := &macWindow{b: b, onQuit: onQuit}
 	theWindow = w
+	page := b.WindowURL != ""
+	if page {
+		u := cstr(b.WindowURL)
+		C.hs_set_page(u)
+		C.free(unsafe.Pointer(u))
+		u = cstr(b.PanelURL)
+		C.hs_set_panel(u)
+		C.free(unsafe.Pointer(u))
+	}
 	go func() {
 		time.Sleep(300 * time.Millisecond) // let the run loop start
 		icon := brand.PNG(256)
 		C.hs_set_icon(unsafe.Pointer(&icon[0]), C.int(len(icon)))
+		if page {
+			return // the page asks for the state itself
+		}
 		w.refresh()
 		w.pollJobs()
 	}()
 	go func() {
-		for {
+		for !page {
 			time.Sleep(4 * time.Second)
 			w.refresh()
 		}
@@ -354,6 +366,13 @@ func (w *macWindow) handle(name, arg string) {
 		w.selected = arg
 		w.mu.Unlock()
 		w.pushSelection()
+	case "ready":
+		fmt.Fprintln(os.Stderr, "window ready:", arg)
+	case "panelready":
+		fmt.Fprintln(os.Stderr, "panel ready:", arg)
+	case "pagefailed":
+		fmt.Fprintln(os.Stderr, "window:", arg)
+		w.handle("web", "") // the window cannot show anything: use the browser
 	case "show":
 		C.hs_show()
 	case "web":

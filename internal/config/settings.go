@@ -23,6 +23,8 @@ type Settings struct {
 	PHP PHPSettings `json:"php"`
 	// Autostart lists project folders to start whenever Hyper Stack starts at login.
 	Autostart []string `json:"autostart,omitempty"`
+	// Removed lists the folders in www that were taken off the list of projects.
+	Removed []string `json:"removed,omitempty"`
 }
 
 // DefaultSettings are the standard ports.

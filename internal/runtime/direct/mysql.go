@@ -162,13 +162,18 @@ func (r *Runtime) DumpDatabase(ctx context.Context, db string, w io.Writer) erro
 	return nil
 }
 
+// DropDatabase deletes a database if it exists.
+func (r *Runtime) DropDatabase(ctx context.Context, db string) error {
+	_, err := r.mysql(ctx, secrets.RootPassword(), "", "DROP DATABASE IF EXISTS `"+db+"`")
+	return err
+}
+
 // ResetDatabase drops and recreates a database, leaving it empty.
 func (r *Runtime) ResetDatabase(ctx context.Context, db string) error {
-	pw := secrets.RootPassword()
-	if _, err := r.mysql(ctx, pw, "", "DROP DATABASE IF EXISTS `"+db+"`"); err != nil {
+	if err := r.DropDatabase(ctx, db); err != nil {
 		return err
 	}
-	_, err := r.mysql(ctx, pw, "", "CREATE DATABASE `"+db+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+	_, err := r.mysql(ctx, secrets.RootPassword(), "", "CREATE DATABASE `"+db+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
 	return err
 }
 

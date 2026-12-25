@@ -60,6 +60,68 @@ jobs:
   # The real thing on a real Mac: install into a fresh folder (real downloads, real
   # certificate trust, real /etc/hosts edit), serve a project, switch PHP, move the
   # install, uninstall. Nothing here is mocked.
+  # The window from the packaged app, on projects that are only folders.
+  mac-window:
+    name: new window on macOS
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Package the app
+        run: |
+          mkdir macbin
+          for arch in arm64 amd64; do CGO_ENABLED=1 GOARCH=$arch go build -o macbin/hyper-darwin-$arch ./cmd/hyper; done
+          bash scripts/mac-app.sh 0.0.0-dev macbin
+          hdiutil attach macbin/HyperStack-mac.dmg -nobrowse -mountpoint "$RUNNER_TEMP/vol"
+          cp -R "$RUNNER_TEMP/vol/Hyper Stack.app" "$RUNNER_TEMP/"
+      - name: Open the window in light and dark mode
+        run: |
+          export HYPER_HOME="$RUNNER_TEMP/home"
+          root="$RUNNER_TEMP/root"
+          mkdir -p "$HYPER_HOME" shots
+          for d in caddy mysql redis mailpit php/8.3 php/8.4; do mkdir -p "$root/bin/$d"; touch "$root/bin/$d/.hyper-installed"; done
+          for n in atlas-store clinic-booking delivery-api hotel-portal legacy-erp real-estate school-lms; do
+            mkdir -p "$root/www/$n"; echo '<?php' > "$root/www/$n/index.php"
+          done
+          echo "{\"root\":\"$root\"}" > "$HYPER_HOME/location.json"
+          # Dark first: the button saves its choice, which would hide a window that ignores the system.
+          for mode in dark light; do
+            on=false; [ $mode = light ] || on=true
+            osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $on"
+            sleep 2
+            "$RUNNER_TEMP/Hyper Stack.app/Contents/MacOS/hyper" ui --serve > "ui-$mode.log" 2>&1 &
+            pid=$!
+            for _ in $(seq 1 30); do grep -q "window ready" "ui-$mode.log" && break; sleep 1; done
+            sleep 3
+            /usr/sbin/screencapture -x "shots/$mode.png" || true
+            cat "ui-$mode.log"
+            grep -q "window ready: 0 of 7 projects running, $mode" "ui-$mode.log"
+            # The button beside Home: the other mode, title bar included. Only a picture,
+            # because the machine may not let a script click.
+            osascript -e 'tell application "System Events" to click at {569, 139}' || true
+            sleep 2
+            /usr/sbin/screencapture -x "shots/$mode-button.png" || true
+            osascript -e 'tell application "System Events" to click at {569, 139}' || true   # back to the system's mode
+            osascript -e 'tell application "System Events" to click at {432, 250}' || true   # the first project
+            sleep 2
+            /usr/sbin/screencapture -x "shots/$mode-project.png" || true
+            # The panel of the menu bar icon. Also only a picture.
+            osascript -e 'tell application "System Events" to tell (first process whose unix id is '$pid') to click menu bar item 1 of menu bar 2' || true
+            sleep 3
+            /usr/sbin/screencapture -x "shots/$mode-panel.png" || true
+            grep "panel ready" "ui-$mode.log" || echo "::warning::the panel was not opened by the script"
+            kill $pid; wait $pid || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-new-window
+          path: shots
+          if-no-files-found: ignore
+
   macos-install:
     needs: test
     runs-on: macos-15-intel
@@ -160,6 +222,151 @@ jobs:
           cat err.txt
           grep -q "not available on macOS" err.txt
           grep -q '"php": "8.3"' "$HS/www/blog/hyper.json"   # nothing was changed by the refused request
+
+      - name: The queue worker runs with its project
+        run: |
+          blog="$HS/www/blog"
+          mkdir -p "$blog/vendor/laravel/framework/src/Illuminate/Console/Scheduling"
+          echo '<?php while (true) { echo PHP_VERSION, " ", implode(" ", array_slice($argv, 1)), "\n"; sleep(1); }' > "$blog/artisan"
+          echo "APP_NAME=blog" > "$blog/.env"
+          python3 - "$HS/sites/blog.json" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1])); s["background"] = ["queue"]
+          json.dump(s, open(sys.argv[1], "w"))
+          PY
+          (cd "$blog" && "$GITHUB_WORKSPACE/hyper" up)
+          sleep 3
+          tail -2 "$HS/logs/blog-worker-queue.log"
+          grep -q "^8.3.* queue:listen" "$HS/logs/blog-worker-queue.log"
+          ./hyper php 8.1 blog   # the worker moves to the new version too
+          sleep 3
+          tail -1 "$HS/logs/blog-worker-queue.log" | grep -q "^8.1"
+          ./hyper php 8.3 blog
+          (cd "$blog" && "$GITHUB_WORKSPACE/hyper" down)
+          sleep 1
+          if pgrep -f "artisan queue:listen"; then echo "the worker is still running"; exit 1; fi
+          rm "$blog/artisan"
+
+      - name: Running projects follow a change of ports
+        run: |
+          mkdir -p ci-ports
+          cat > ci-ports/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+          	"strconv"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	n := func(i int) int { v, _ := strconv.Atoi(os.Args[i]); return v }
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	if err := a.SetPorts(context.Background(), app.Ports{HTTP: n(1), HTTPS: n(2), MySQL: n(3)}); err != nil {
+          		panic(err)
+          	}
+          }
+          GO
+          code() { /usr/bin/curl -sSk -m 10 -o /dev/null -w "%{http_code}" --resolve "$1:$2:127.0.0.1" "https://$1:$2/" || true; }
+          set -- $(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["http_port"], s["https_port"], s["mysql_port"])' "$HS/settings.json")
+          ./hyper up --all
+          [ "$(code blog.test "$2")" = 200 ]
+          go run ./ci-ports 8090 8453 3317
+          [ "$(code blog.test 8453)" = 200 ]
+          [ "$(code phpmyadmin.test 8453)" = 200 ]
+          [ "$(code blog.test "$2")" = 000 ]
+          go run ./ci-ports "$1" "$2" "$3"
+          [ "$(code blog.test "$2")" = 200 ]
+          rm -r ci-ports
+
+      - name: A new Laravel project and a clone are ready to open
+        run: |
+          mkdir -p ci-add
+          cat > ci-add/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	for _, n := range []app.NewProject{
+          		{Kind: "laravel", Folder: "fresh-one"},
+          		{Kind: "git", URL: "https://github.com/laravel/laravel.git", Folder: "Cloned_Shop", Tables: true},
+          	} {
+          		if err := a.AddProject(context.Background(), n); err != nil {
+          			panic(err)
+          		}
+          	}
+          }
+          GO
+          go run ./ci-add
+          rm -r ci-add
+          port=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["https_port"])' "$HS/settings.json")
+          for d in fresh-one cloned-shop; do
+            [ "$(/usr/bin/curl -sSk -m 20 -o /dev/null -w "%{http_code}" --resolve "$d.test:$port:127.0.0.1" "https://$d.test:$port/")" = 200 ] || { tail -40 "$HS"/www/*/storage/logs/laravel.log; exit 1; }
+          done
+
+      - name: Remove projects, with and without their files
+        run: |
+          mkdir -p ci-remove
+          cat > ci-remove/main.go <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"os"
+          	"path/filepath"
+
+          	"github.com/hyperdesign/hyper-stack/internal/app"
+          )
+
+          func main() {
+          	a, err := app.New(os.Stdout, false)
+          	if err != nil {
+          		panic(err)
+          	}
+          	defer a.Close()
+          	for _, r := range []app.Removal{
+          		{Root: filepath.Join(a.P.WWW, "fresh-one"), Folder: true, Database: true},
+          		{Root: filepath.Join(a.P.WWW, "Cloned_Shop")},
+          	} {
+          		if err := a.RemoveProject(context.Background(), r); err != nil {
+          			panic(err)
+          		}
+          	}
+          	for _, s := range a.State(context.Background()).Sites {
+          		if s.Name == "fresh-one" || s.Name == "cloned-shop" {
+          			panic(s.Name + " is still in the list")
+          		}
+          	}
+          	for db, want := range map[string]bool{"fresh_one": false, "cloned_shop": true} {
+          		if n, err := a.RT.TableCount(context.Background(), db); err != nil || (n > 0) != want {
+          			panic(db)
+          		}
+          	}
+          }
+          GO
+          go run ./ci-remove
+          rm -r ci-remove
+          test ! -e "$HS/www/fresh-one"
+          test -f "$HS/www/Cloned_Shop/artisan"
+          ls "$HS/snapshots/fresh_one" | grep before-removal
+          ! grep -E "fresh-one|cloned-shop" /etc/hosts
 
       - name: Doctor and connection details
         run: |

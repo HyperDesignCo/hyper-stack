@@ -207,6 +207,19 @@ func ValidateInstallDir(dir string) (string, error) {
 	return "", fmt.Errorf("%s is not empty. Choose an empty folder or a new one", abs)
 }
 
+// InstallDirIn is the folder to install into when a person chose dir: dir
+// itself, or a new HyperStack folder in it when dir holds other things.
+func InstallDirIn(dir string) (string, error) {
+	abs, err := ValidateInstallDir(dir)
+	if err == nil || strings.TrimSpace(dir) == "" {
+		return abs, err
+	}
+	if in, err := ValidateInstallDir(filepath.Join(dir, "HyperStack")); err == nil {
+		return in, nil
+	}
+	return "", err
+}
+
 // Ensure creates every directory and marks the folder as a Hyper Stack folder.
 func (p Paths) Ensure() error {
 	for _, d := range []string{p.Home, p.Root, p.Bin, p.Certs, p.Logs, p.Run, p.Sites, p.WWW, p.HomeRun, p.HomeLogs} {

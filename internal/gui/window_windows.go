@@ -201,6 +201,9 @@ func Run(b Backend, show bool, onQuit func()) error {
 	if _, err := walk.InitApp(); err != nil {
 		return err
 	}
+	if b.WindowURL != "" && webViewReady() {
+		return runWeb(b, show, onQuit)
+	}
 	w := &window{b: b, onQuit: onQuit, siteM: &siteModel{}, svcM: &svcModel{}}
 	if err := w.build(); err != nil {
 		return err
@@ -212,7 +215,7 @@ func Run(b Backend, show bool, onQuit func()) error {
 	if err := w.tray(); err != nil {
 		return err
 	}
-	w.watchShowEvent()
+	watchShowEvent(&w.quitting, w.showWindow)
 	if show {
 		w.mw.Show()
 		_ = w.mw.Activate()
@@ -345,14 +348,34 @@ func (w *window) projectsPage() []Widget {
 // ---------------------------------------------------------------- tray
 
 func (w *window) tray() error {
-	ni, err := walk.NewNotifyIcon()
+	ni, err := newTray(w.mw, w.showWindow, w.openWeb, w.stopAll, w.quit)
+	if err != nil {
+		return err
+	}
+	ni.MouseDown().Attach(func(_, _ int, button walk.MouseButton) {
+		if button == walk.LeftButton {
+			w.showWindow()
+		}
+	})
+	err = ni.SetVisible(true)
 	if err != nil {
 		return err
 	}
 	w.ni = ni
+	hideOnClose(w.mw, &w.quitting, nil)
+	return nil
+}
+
+// newTray makes the tray icon with its menu. The caller adds what a left click
+// does and makes it visible.
+func newTray(mw *walk.MainWindow, show, web, stopAll, quit func()) (*walk.NotifyIcon, error) {
+	ni, err := walk.NewNotifyIcon()
+	if err != nil {
+		return nil, err
+	}
 	if ic := loadIcon(); ic != nil {
 		_ = ni.SetIcon(ic)
-		_ = w.mw.SetIcon(ic)
+		_ = mw.SetIcon(ic)
 	}
 	_ = ni.SetToolTip("Hyper Stack")
 	add := func(text string, fn func()) {
@@ -361,25 +384,27 @@ func (w *window) tray() error {
 		a.Triggered().Attach(fn)
 		_ = ni.ContextMenu().Actions().Add(a)
 	}
-	add("Open Hyper Stack", w.showWindow)
-	add("Open in the browser", w.openWeb)
-	add("Stop all services", w.stopAll)
+	add("Open Hyper Stack", show)
+	add("Open in the browser", web)
+	add("Stop all services", stopAll)
 	sep := walk.NewSeparatorAction()
 	_ = ni.ContextMenu().Actions().Add(sep)
-	add("Quit", w.quit)
-	ni.MouseDown().Attach(func(_, _ int, button walk.MouseButton) {
-		if button == walk.LeftButton {
-			w.showWindow()
-		}
-	})
-	w.mw.Closing().Attach(func(canceled *bool, _ walk.CloseReason) {
-		if w.quitting.Load() {
+	add("Quit", quit)
+	return ni, nil
+}
+
+// hideOnClose makes closing the window keep the servers (and the tray icon) running.
+func hideOnClose(mw *walk.MainWindow, quitting *atomic.Bool, hidden func()) {
+	mw.Closing().Attach(func(canceled *bool, _ walk.CloseReason) {
+		if quitting.Load() {
 			return
 		}
-		*canceled = true // closing the window keeps the servers (and the tray icon) running
-		w.mw.Hide()
+		*canceled = true
+		mw.Hide()
+		if hidden != nil {
+			hidden()
+		}
 	})
-	return ni.SetVisible(true)
 }
 
 func loadIcon() *walk.Icon {
@@ -422,7 +447,7 @@ func (w *window) openWeb() {
 }
 
 // watchShowEvent lets a second "hyper ui" bring this window to the front.
-func (w *window) watchShowEvent() {
+func watchShowEvent(quitting *atomic.Bool, show func()) {
 	name, err := windows.UTF16PtrFromString(showEventName())
 	if err != nil {
 		return
@@ -432,9 +457,9 @@ func (w *window) watchShowEvent() {
 		return
 	}
 	go func() {
-		for !w.quitting.Load() {
+		for !quitting.Load() {
 			if ev, _ := windows.WaitForSingleObject(h, 1000); ev == windows.WAIT_OBJECT_0 {
-				w.showWindow()
+				show()
 			}
 		}
 		_ = windows.CloseHandle(h)

@@ -28,6 +28,7 @@ type job struct {
 	err     string
 	lines   []string
 	cur     []byte
+	cr      bool // the last byte was a carriage return
 	started time.Time
 }
 
@@ -113,16 +114,23 @@ func (m *jobManager) current() *job {
 }
 
 // Write collects output. A carriage return overwrites the current line, so
-// progress such as "  42%" shows once instead of hundreds of times.
+// progress such as "  42%" shows once instead of hundreds of times. Before a
+// newline it is only the Windows line ending, and the line stays.
 func (j *job) Write(p []byte) (int, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	for _, b := range p {
+		if b == '\r' {
+			j.cr = true
+			continue
+		}
+		if j.cr && b != '\n' {
+			j.cur = j.cur[:0]
+		}
+		j.cr = false
 		switch b {
 		case '\n':
 			j.lines = append(j.lines, string(j.cur))
-			j.cur = j.cur[:0]
-		case '\r':
 			j.cur = j.cur[:0]
 		default:
 			j.cur = append(j.cur, b)

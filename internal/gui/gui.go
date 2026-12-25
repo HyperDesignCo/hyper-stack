@@ -26,4 +26,8 @@ type Backend struct {
 	OpenURL func(url string) error
 	WebURL  func() string // the browser version of the dashboard
 	Version string
+	// WindowURL, when set, is the page the window shows instead of native controls.
+	WindowURL string
+	// PanelURL is the small page the tray icon opens then.
+	PanelURL string
 }
