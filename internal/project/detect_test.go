@@ -44,6 +44,9 @@ func TestLowerBound(t *testing.T) {
 		{"*", ver{}, false},
 		{"", ver{}, false},
 		{"^7.4|^8.0", ver{7, 4}, true},
+		{"8.1 - 8.6", ver{8, 1}, true}, // nette/utils, in every Laravel
+		{"7.4 - 8.0 || 8.2 - 8.5", ver{7, 4}, true},
+		{">= 8.2 < 8.4", ver{8, 2}, true},
 	}
 	for _, c := range cases {
 		got, ok := lowerBound(c.in)

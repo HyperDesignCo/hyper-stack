@@ -162,6 +162,11 @@ func readJSON(path string, v any) bool {
 
 var verRe = regexp.MustCompile(`^v?(\d+)(?:\.(\d+|\*|x))?`)
 
+var (
+	hyphenRange   = regexp.MustCompile(`(\S+)\s+-\s+(\S+)`)
+	looseOperator = regexp.MustCompile(`([<>=!~^])\s+`)
+)
+
 // lowerBound returns the lowest PHP version a composer constraint accepts, as
 // major.minor. Alternatives ("^8.1 || ^8.2") take the lowest; upper-bound-only
 // parts ("<8.4") and wildcards impose nothing.
@@ -185,6 +190,8 @@ func lowerBound(constraint string) (ver, bool) {
 }
 
 func altLower(alt string) (ver, bool) {
+	alt = hyphenRange.ReplaceAllString(alt, ">=$1 <=$2") // "8.1 - 8.6" starts at 8.1
+	alt = looseOperator.ReplaceAllString(alt, "$1")      // "< 8.4" is "<8.4"
 	var best ver
 	have := false
 	for _, tok := range strings.FieldsFunc(alt, func(r rune) bool { return r == ' ' || r == ',' }) {

@@ -32,13 +32,31 @@ func (a *App) availablePHP() []string {
 	return out
 }
 
+// resolve is project.Resolve for a folder this app may know already. A version
+// detected from the folder is the lowest one that will do; a project that was
+// started on a newer one stays there, so an update never moves it back.
+func (a *App) resolve(root string) (*project.Config, bool, error) {
+	cfg, auto, err := project.Resolve(root)
+	if err != nil || !auto {
+		return cfg, auto, err
+	}
+	s, ok := a.loadSite(cfg.Name)
+	if !ok || !s.Auto || !project.IsSupportedPHP(s.PHP) || !strings.EqualFold(filepath.Clean(s.Root), filepath.Clean(root)) {
+		return cfg, auto, nil
+	}
+	if s.PHP[0] == cfg.PHP[0] && s.PHP > cfg.PHP { // "8.4" and "8.2"; never from 7 to 8
+		cfg.PHP = s.PHP
+	}
+	return cfg, auto, nil
+}
+
 // ProjectPHP reports the PHP version of a project folder ("" means the current folder).
 func (a *App) ProjectPHP(arg string) (PHPInfo, error) {
 	dir, err := a.resolveProject(arg)
 	if err != nil {
 		return PHPInfo{}, err
 	}
-	cfg, auto, err := project.Resolve(dir)
+	cfg, auto, err := a.resolve(dir)
 	if err != nil {
 		return PHPInfo{}, err
 	}

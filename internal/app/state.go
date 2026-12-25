@@ -200,7 +200,7 @@ func (a *App) Inspect(dir string) (*Inspection, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, auto, err := project.Resolve(root)
+	cfg, auto, err := a.resolve(root)
 	if err != nil {
 		return nil, err
 	}

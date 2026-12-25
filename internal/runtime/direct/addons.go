@@ -73,7 +73,7 @@ func (r *Runtime) installAddon(a addon, version string) error {
 	}
 	tmp := filepath.Join(r.P.Bin, "php", version+"-"+a.name+".tmp")
 	_ = os.RemoveAll(tmp)
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	if err := download.Unpack(archive, tmp, false); err != nil {
 		return err
 	}

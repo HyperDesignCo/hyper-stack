@@ -16,7 +16,6 @@ import (
 	"github.com/hyperdesign/hyper-stack/internal/doctor"
 	"github.com/hyperdesign/hyper-stack/internal/elevate"
 	"github.com/hyperdesign/hyper-stack/internal/hosts"
-	"github.com/hyperdesign/hyper-stack/internal/project"
 	rt "github.com/hyperdesign/hyper-stack/internal/runtime"
 	"github.com/hyperdesign/hyper-stack/internal/secrets"
 )
@@ -169,7 +168,7 @@ func certDaysLeft(path string) (int, error) {
 // the database is emptied first (its current contents are saved to a backup
 // file), which is what you want after an import that stopped half way.
 func (a *App) DBImport(ctx context.Context, dir, file string, fresh bool) error {
-	cfg, _, err := project.Resolve(dir)
+	cfg, _, err := a.resolve(dir)
 	if err != nil {
 		return err
 	}

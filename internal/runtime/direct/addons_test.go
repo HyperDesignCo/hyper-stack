@@ -61,13 +61,12 @@ func TestOpcacheIsLoadedOnlyWhenItIsAFile(t *testing.T) {
 	}
 }
 
-// Downloads about 70 MB, so it runs only when asked: HYPER_DOWNLOAD=<folder>.
+// Downloads about 70 MB, so it runs only when asked: HYPER_DOWNLOAD=1.
 func TestInstallPHP85ForReal(t *testing.T) {
-	root := os.Getenv("HYPER_DOWNLOAD")
-	if root == "" || isMac() {
-		t.Skip("set HYPER_DOWNLOAD to a folder to run this")
+	if os.Getenv("HYPER_DOWNLOAD") != "1" || isMac() {
+		t.Skip("set HYPER_DOWNLOAD=1 to run this")
 	}
-	r := New(config.PathsFor(root), config.DefaultSettings(), t.Logf)
+	r := New(config.PathsFor(t.TempDir()), config.DefaultSettings(), t.Logf)
 	if err := r.P.Ensure(); err != nil {
 		t.Fatal(err)
 	}
