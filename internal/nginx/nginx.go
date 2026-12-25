@@ -4,6 +4,8 @@ package nginx
 import (
 	"bytes"
 	"fmt"
+	"regexp"
+	"strings"
 	"text/template"
 )
 
@@ -42,8 +44,6 @@ server {
 
     access_log "{{.LogDir}}/{{.Domain}}.access.log";
     error_log "{{.LogDir}}/{{.Domain}}.error.log";
-
-    client_max_body_size 64M;
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;
@@ -84,4 +84,28 @@ func Render(s Site) (string, error) {
 		return "", err
 	}
 	return b.String(), nil
+}
+
+var (
+	listenLine = regexp.MustCompile(`(?m)^([ \t]*listen )(?:127\.0\.0\.1:)?(\d+)`)
+	rootLine   = regexp.MustCompile(`(?m)^[ \t]*root "`)
+)
+
+const localGuard = "    allow 127.0.0.1;\n    deny all; # this computer only\n"
+
+// SetAccess decides who can connect to an already rendered site: only this
+// computer, or with lan every network. private keeps other devices out even
+// then. (All sites must listen on the same kind of address: nginx sends a
+// request to the most specific one, whatever name was asked for.)
+func SetAccess(conf string, lan, private bool) string {
+	addr := "127.0.0.1:"
+	if lan {
+		addr = ""
+	}
+	conf = listenLine.ReplaceAllString(conf, "${1}"+addr+"${2}")
+	conf = strings.ReplaceAll(conf, localGuard, "")
+	if at := rootLine.FindStringIndex(conf); private && at != nil {
+		conf = conf[:at[0]] + localGuard + conf[at[0]:]
+	}
+	return conf
 }

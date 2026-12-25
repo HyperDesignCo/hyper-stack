@@ -181,7 +181,7 @@ func (r *Runtime) renderCaddySite(site rt.Site) (string, error) {
 	return caddy.Render(caddy.Site{
 		Domain: site.Domain, Aliases: site.Aliases, WebRoot: web, FPMAddr: fmt.Sprintf("127.0.0.1:%d", r.FPMPort(site.PHP, 0)),
 		CertFile: site.CertPEM, KeyFile: site.KeyPEM, LogDir: r.P.Logs,
-		HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort,
+		HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort, MaxBodyMB: r.S.PHP.PostMB(),
 	})
 }
 
@@ -190,6 +190,12 @@ func (r *Runtime) writeCaddyConf() error {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}
+	}
+	// The upload limit and who may connect are written in every site file.
+	if err := r.rewriteSites(func(name, conf string) string {
+		return r.webAccess(name, caddy.SetMaxBody(conf, r.S.PHP.PostMB()))
+	}); err != nil {
+		return err
 	}
 	main := caddy.Main(r.webSitesDir(), r.S.HTTPPort, r.S.HTTPSPort, caddyAdmin)
 	return os.WriteFile(r.caddyfile(), []byte(main), 0o644) //nolint:gosec // config inside our own data directory

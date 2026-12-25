@@ -20,6 +20,9 @@ char *hs_open_folder(const char *title); // malloc'd path or NULL
 // hs_snapshot_dialog lists snapshots (items: a JSON array of strings). Returns
 // 0 save a new one (*outLabel is its label), 1 restore or 2 delete *outIndex, -1 close.
 int hs_snapshot_dialog(const char *title, const char *msg, const char *items, char **outLabel, int *outIndex);
+// hs_php_dialog edits the PHP settings in vals (memory MB, upload MB, seconds,
+// form fields). Returns 1 when the user pressed Save.
+int hs_php_dialog(int *vals);
 int hs_install_dialog(const char *dir, int dirEditable, int httpPort, int httpsPort, int mysqlPort,
                       char **outDir, int *outPorts);
 

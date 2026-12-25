@@ -88,3 +88,20 @@ func TestAliasesShareTheSiteBlock(t *testing.T) {
 		t.Fatalf("missing alias address:\n%s", out)
 	}
 }
+
+func TestSetAccess(t *testing.T) {
+	conf, err := Render(site())
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := SetAccess(conf, false)
+	if strings.Count(local, "abort @network") != 1 || !strings.Contains(local, "@network not remote_ip 127.0.0.0/8 ::1") {
+		t.Errorf("local:\n%s", local)
+	}
+	if SetAccess(local, false) != local {
+		t.Error("applying it twice must change nothing")
+	}
+	if SetAccess(local, true) != conf {
+		t.Error("opening must give the original file back")
+	}
+}

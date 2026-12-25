@@ -115,6 +115,7 @@ func Serve(p config.Paths, openBrowser, startup bool) error {
 	}
 	defer func() { _ = os.Remove(instanceFile(p)) }()
 
+	closeOldNetworkAccess()
 	if startup {
 		// Signed in to Windows: bring up the projects flagged to start automatically.
 		_, _ = srv.jobs.start("Start my autostart projects", func(ctx context.Context, out io.Writer) error {
@@ -130,6 +131,19 @@ func Serve(p config.Paths, openBrowser, startup bool) error {
 		})
 	}
 	return runShell(srv, openBrowser, func() { _ = httpSrv.Close() })
+}
+
+// closeOldNetworkAccess applies the current network rule to a web server that an
+// older version left running, which answered the whole network.
+func closeOldNetworkAccess() {
+	a, err := app.New(os.Stderr, false)
+	if err != nil {
+		return
+	}
+	defer a.Close()
+	if err := a.RefreshWebAccess(context.Background()); err != nil {
+		fmt.Fprintln(os.Stderr, "could not apply the network rule to the web server:", err)
+	}
 }
 
 // Stop stops the background dashboard if it is running and reports whether it was.

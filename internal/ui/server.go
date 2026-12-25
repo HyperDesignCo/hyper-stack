@@ -198,6 +198,24 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		s.startJob(w, "Switch to PHP "+in.Version, func(ctx context.Context, a *app.App) error { return a.SetProjectPHP(ctx, in.Path, in.Version) })
 	}))
+	mux.HandleFunc("/api/php-settings", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
+		in := a.S.PHP // what the request leaves out stays as it is
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := in.Validate(); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		s.startJob(w, "Change the PHP settings", func(ctx context.Context, a *app.App) error { return a.SetPHPSettings(ctx, in) })
+	}))
+	mux.HandleFunc("/api/network", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
+		var in struct{ Enabled bool }
+		if !decode(w, r, &in) {
+			return
+		}
+		s.startJob(w, "Change who can open the projects", func(ctx context.Context, a *app.App) error { return a.SetLANSites(ctx, in.Enabled) })
+	}))
 	mux.HandleFunc("/api/autostart", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Enabled bool }
 		if !decode(w, r, &in) {

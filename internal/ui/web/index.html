@@ -64,6 +64,30 @@
       </div>
     </div>
     <div class="card">
+      <h2>PHP</h2>
+      <p class="muted">For every project. Saving restarts PHP, which takes a few seconds.</p>
+      <form id="php" class="ports">
+        <label>Memory limit (MB) <input name="memory_mb" type="number" min="64" max="65536" required></label>
+        <label>Largest upload (MB) <input name="upload_mb" type="number" min="1" max="16384" required></label>
+        <label>Time limit (seconds) <input name="max_seconds" type="number" min="0" max="86400" title="0 means no limit" required></label>
+        <label>Form fields <input name="max_input_vars" type="number" min="1000" max="1000000" title="max_input_vars" required></label>
+        <label id="xdebug-row">Xdebug
+          <select name="xdebug">
+            <option value="off">Off</option>
+            <option value="trigger">When asked (browser extension)</option>
+            <option value="always">Every request</option>
+          </select>
+        </label>
+        <button class="btn small" type="submit">Save</button>
+      </form>
+      <p class="muted" id="xdebug-note">Your editor listens for Xdebug on port 9003. Turn it off when you are done: it slows PHP down.</p>
+    </div>
+    <div class="card">
+      <h2>Network</h2>
+      <label class="switch"><input type="checkbox" id="lan-sites"><span>Let other devices on my network open my projects</span></label>
+      <p class="muted">Off: only this computer can open them. phpMyAdmin always stays on this computer. Turn this on only on a network you trust.</p>
+    </div>
+    <div class="card">
       <h2>Ports</h2>
       <p class="muted">Change these only if another program (for example Laragon) already uses 80, 443 or 3306. Stop all services, then start a project to apply.</p>
       <form id="ports" class="ports">

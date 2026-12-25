@@ -493,14 +493,14 @@ func (a *App) ensurePMA(ctx context.Context) error {
 	if err := os.WriteFile(filepath.Join(a.RT.PMADir(), "config.inc.php"), []byte(cfg), 0o644); err != nil {
 		return fmt.Errorf("phpMyAdmin is not installed: run hyper install (%w)", err)
 	}
-	if _, err := a.RT.EnsurePHP(ctx, pmaPHP, nil); err != nil {
+	if _, err := a.RT.EnsurePHP(ctx, pmaPHP, a.RT.ExtraExtensions(pmaPHP)); err != nil {
 		return err
 	}
 	cert, key, err := certs.EnsureLeaf(filepath.Join(a.P.Certs, "ca"), filepath.Join(a.P.Certs, "sites"), pmaDomain)
 	if err != nil {
 		return err
 	}
-	if err := a.RT.RegisterSite(ctx, rt.Site{Name: "phpmyadmin", Domain: pmaDomain, Root: a.RT.PMADir(), WebRoot: a.RT.PMADir(),
+	if err := a.RT.RegisterSite(ctx, rt.Site{Name: direct.PMASite, Domain: pmaDomain, Root: a.RT.PMADir(), WebRoot: a.RT.PMADir(),
 		PHP: pmaPHP, CertPEM: cert, KeyPEM: key}); err != nil {
 		return err
 	}

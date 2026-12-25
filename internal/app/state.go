@@ -65,6 +65,7 @@ type State struct {
 	Sites       []SiteInfo      `json:"sites"`
 	PMAURL      string          `json:"phpmyadmin_url"`
 	MailURL     string          `json:"mail_url"`
+	XdebugOK    bool            `json:"xdebug_available"`
 	AnyRunning  bool            `json:"any_running"`
 	LogFiles    []string        `json:"log_files"`
 	HyperVerStr string          `json:"version,omitempty"`
@@ -76,6 +77,7 @@ func (a *App) State(ctx context.Context) State {
 		DataDir: a.P.Root, Settings: a.S, HostsWrite: elevate.HostsWritable(),
 		PMAURL:    a.S.SiteURL(pmaDomain),
 		MailURL:   a.S.MailURL(),
+		XdebugOK:  a.RT.XdebugAvailable(),
 		Services:  []ServiceInfo{},
 		Sites:     []SiteInfo{},
 		LogFiles:  a.logFiles(),

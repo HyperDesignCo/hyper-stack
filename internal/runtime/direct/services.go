@@ -145,6 +145,9 @@ func (r *Runtime) startWeb(ctx context.Context) error {
 	if err := process.Start(r.webSpec()); err != nil {
 		return err
 	}
+	if err := r.markListening(); err != nil {
+		return err
+	}
 	return waitPort(ctx, r.webReadyPort(), 15*time.Second, r.WebName())
 }
 
@@ -223,6 +226,7 @@ func (r *Runtime) RegisterSite(ctx context.Context, site rt.Site) error {
 	if err != nil {
 		return err
 	}
+	conf = r.webAccess(site.Name, conf)
 	dir := r.webSitesDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -310,6 +314,9 @@ func (r *Runtime) ReloadWeb(ctx context.Context) error {
 	if isMac() {
 		return r.reloadCaddy()
 	}
+	if r.listensElsewhere() {
+		return r.restartNginx(ctx)
+	}
 	args := append([]string{"-s", "reload"}, s.Args...)
 	out, err := execCombined(s.Bin, s.Dir, args...)
 	if err != nil {
@@ -359,9 +366,17 @@ func (r *Runtime) writeNginxConf() error {
 		}
 		ups = append(ups, u)
 	}
+	// Older versions wrote a fixed limit in each site file, which would win over
+	// the one in the main file. They also listened on every network.
+	if err := r.rewriteSites(func(name, conf string) string {
+		return r.webAccess(name, oldBodyLimit.ReplaceAllString(conf, ""))
+	}); err != nil {
+		return err
+	}
 	conf, err := templates.Render("nginx.conf.tmpl", map[string]any{
 		"LogDir": filepath.ToSlash(r.P.Logs), "PidFile": filepath.ToSlash(filepath.Join(run, "logs", "nginx.pid")),
 		"ConfDir": filepath.ToSlash(run), "SitesDir": filepath.ToSlash(filepath.Join(run, "sites")), "Upstreams": ups,
+		"MaxBodyMB": r.S.PHP.PostMB(), "PHPTimeout": r.phpTimeout(),
 	})
 	if err != nil {
 		return err

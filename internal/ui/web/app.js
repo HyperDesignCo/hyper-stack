@@ -230,6 +230,23 @@ function renderPorts() {
   $("#datadir").textContent = "Data folder: " + state.data_dir;
 }
 
+// The form is filled only when the saved values change, so a refresh never
+// overwrites what is being typed.
+let shownPHP = "";
+function renderPHP() {
+  $("#php").closest(".card").hidden = !state.installed;
+  const saved = state.settings.php, key = JSON.stringify(saved);
+  $("#xdebug-row").hidden = $("#xdebug-note").hidden = !state.xdebug_available;
+  if (key === shownPHP) return;
+  shownPHP = key;
+  for (const k in saved) $("#php").elements[k].value = saved[k];
+}
+function renderNetwork() {
+  const box = $("#lan-sites");
+  box.closest(".card").hidden = !state.installed;
+  box.checked = !!state.settings.lan_sites;
+  box.disabled = busy;
+}
 function renderStartup() {
   const box = $("#login-autostart");
   if (document.activeElement !== box) box.checked = !!state.login_autostart;
@@ -249,6 +266,8 @@ function render() {
   renderServices();
   renderLogs();
   renderPorts();
+  renderPHP();
+  renderNetwork();
 }
 
 /* ---------- data ---------- */
@@ -526,6 +545,13 @@ $("#btn-fix").onclick = () => start("/api/doctor-fix", {});
 $("#btn-log").onclick = () => showLogs($("#log-file").value);
 $("#log-file").onchange = () => showLogs($("#log-file").value);
 $("#job-close").onclick = () => ($("#job").hidden = true);
+$("#lan-sites").onchange = (ev) => start("/api/network", { enabled: ev.target.checked });
+$("#php").onsubmit = (ev) => {
+  ev.preventDefault();
+  const f = ev.target.elements, body = { xdebug: f.xdebug.value };
+  for (const k of ["memory_mb", "upload_mb", "max_seconds", "max_input_vars"]) body[k] = Number(f[k].value);
+  start("/api/php-settings", body);
+};
 $("#ports").onsubmit = async (ev) => {
   ev.preventDefault();
   const f = ev.target;

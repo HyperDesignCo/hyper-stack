@@ -16,13 +16,18 @@ type Settings struct {
 	RedisPort   int `json:"redis_port"`
 	MailSMTP    int `json:"mail_smtp_port"` // Mailpit receives the projects' mail here
 	MailUI      int `json:"mail_ui_port"`   // Mailpit's inbox in the browser
+	// LANSites lets other devices on the network open the projects (never
+	// phpMyAdmin). Off means this computer only.
+	LANSites bool `json:"lan_sites"`
+	// PHP holds the php.ini values shared by every project.
+	PHP PHPSettings `json:"php"`
 	// Autostart lists project folders to start whenever Hyper Stack starts at login.
 	Autostart []string `json:"autostart,omitempty"`
 }
 
 // DefaultSettings are the standard ports.
 func DefaultSettings() Settings {
-	return Settings{HTTPPort: 80, HTTPSPort: 443, MySQLPort: 3306, FPMBasePort: 9000, RedisPort: 6379, MailSMTP: 1025, MailUI: 8025}
+	return Settings{HTTPPort: 80, HTTPSPort: 443, MySQLPort: 3306, FPMBasePort: 9000, RedisPort: 6379, MailSMTP: 1025, MailUI: 8025, PHP: DefaultPHPSettings()}
 }
 
 // LoadSettings reads settings.json, filling missing values with defaults.
@@ -59,6 +64,9 @@ func (p Paths) LoadSettings() (Settings, error) {
 	}
 	if s.MailUI == 0 {
 		s.MailUI = d.MailUI
+	}
+	if s.PHP.Validate() != nil { // edited by hand into something PHP would not accept
+		s.PHP = d.PHP
 	}
 	return s, nil
 }
