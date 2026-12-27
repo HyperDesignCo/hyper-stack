@@ -142,7 +142,7 @@ Your editor listens on port 9003, the standard one (VS Code: the *PHP Debug* ext
 
 ### Who can open your projects
 
-Only this computer. Other devices on the network get no answer, whatever the firewall allows. To test from a phone or another computer on a network you trust, tick **Let other devices on my network open my projects** in **Settings**, or run `hyper lan on` (`hyper lan off` to close it again). The other device also needs the project's name to lead to this computer (a line in its hosts file or a DNS entry). phpMyAdmin signs in without a password, so it never answers other devices. To show a project to someone elsewhere, use **Share** instead.
+Only this computer, until you share a project. Other devices on the network get no answer, whatever the firewall allows. phpMyAdmin signs in without a password, so it never answers other devices.
 
 Versions up to 0.9.1 answered the whole network, phpMyAdmin included. Updating closes this.
 
@@ -158,9 +158,20 @@ hyper db:restore 20261222-101500-before-migration
 
 Restoring first saves what is in the database now as a `before-restore` snapshot, so a restore can itself be undone. Snapshots are gzipped dumps in `snapshots\<database>\`.
 
+### Sharing a project on your network
+
+**Share**, **On this network** on a running project (or `hyper share --network` in its folder) lets the phones and computers on your local network work on it at `https://shop.local`. Everyone uses the same files and the same database. Only that project opens. It stays shared until you choose **Stop sharing** (`hyper share --stop`), and starts again when you sign in if it was running and Hyper Stack starts at sign-in. Anyone on the network can open it, so share only on a network you trust.
+
+- **On the other device** scan the code in **Connect a device**, or open `http://shop.local`. That page has a certificate to install once per device, so the browser does not warn. The certificate can only vouch for `.local` names.
+- **Your own computer** asks for permission once: to trust that certificate, and on Windows also to let devices of the same network through the firewall.
+- **Hyper Stack must stay open** (its window or tray icon): it answers for the name.
+- **Links inside the site** follow the `.local` name: values in `.env` that contain `shop.test` (such as `APP_URL` and `SESSION_DOMAIN`) are passed to PHP with `shop.local`. `.env` itself does not change. This does not work while Laravel's configuration is cached (`php artisan config:clear`).
+- **Vite**: other devices cannot load files from `npm run dev`. Run `npm run build` first.
+- Android phones older than Android 12, guest networks and some office networks do not find `.local` names. Share on the internet for those.
+
 ### Sharing a site on the internet
 
-**Share on the internet...** on a running project (or `hyper share` in its folder) gives it a temporary public address such as `https://some-words.trycloudflare.com`, through a Cloudflare quick tunnel: no account, no router settings. Use it to show a client your work or to receive webhooks. **Anyone with the address can open the site** until you stop sharing (`hyper share --stop`) or stop the project. Every share gets a new address. cloudflared is downloaded the first time (about 40 MB).
+**Share**, **On the internet** on a running project (or `hyper share` in its folder) gives it a temporary public address such as `https://some-words.trycloudflare.com`, through a Cloudflare quick tunnel: no account, no router settings. Use it to show a client your work or to receive webhooks. **Anyone with the address can open the site** until you stop sharing (`hyper share --stop`) or stop the project. Every share gets a new address. cloudflared is downloaded the first time (about 40 MB).
 
 ### Start automatically
 
@@ -183,10 +194,9 @@ Projects whose `hyper.json` has first-time `setup` commands you have not reviewe
 | `hyper doctor [--fix]` | Check ports (it names Laragon/XAMPP/IIS), certificate trust and hosts entries |
 | `hyper db:open` / `db:info` / `db:import dump.sql.gz` | phpMyAdmin / connection details / import with progress. Foreign keys are not checked while loading (like a normal restore). Add `--fresh` to empty the database first (its old contents are saved to `backups\`), for example after an import that stopped half way |
 | `hyper db:snapshot [label]` / `db:snapshots [--delete name]` / `db:restore <name>` | Save, list, delete and restore copies of the project's database (see above) |
-| `hyper share [--stop]` | Give the project a temporary public address (see above) |
+| `hyper share [--network] [--stop]` | Give the project a temporary public address, or with `--network` open it to your local network (see above) |
 | `hyper mail` | Open the Mailpit inbox where every email the projects send lands |
 | `hyper config set http_port 8080` | Move a port later (then `hyper down --all` and start again). Also `https_port`, `mysql_port`, `redis_port` (6379), `mail_smtp_port` (1025), `mail_ui_port` (8025) |
-| `hyper lan [on\|off]` | Whether other devices on the network can open the projects (off by default) |
 | `hyper php:config [--memory MB] [--upload MB] [--time s] [--vars n] [--xdebug off\|trigger\|always]` | PHP limits and Xdebug, for every project (see above) |
 | `hyper autostart [on\|off\|add\|remove]` | What starts by itself at sign-in (see above) |
 | `hyper update [--check]` | Install the newest Hyper Stack. The window also offers it by itself (**Update to vX**). Projects, databases and settings are kept |

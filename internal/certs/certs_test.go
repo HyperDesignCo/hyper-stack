@@ -85,3 +85,38 @@ func TestCACannotVouchForRealWebsites(t *testing.T) {
 		t.Fatal("the CA vouched for google.com: it must be restricted to .test")
 	}
 }
+
+func TestNetworkCAOnlyVouchesForLocalNames(t *testing.T) {
+	ca := t.TempDir()
+	caPath, err := EnsureNetworkCA(ca, "Hyper Stack on PC-7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(p string) *x509.Certificate {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode(b)
+		c, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	root := read(caPath)
+	if root.Subject.CommonName != "Hyper Stack on PC-7" || len(root.ExcludedIPRanges) != 2 {
+		t.Errorf("%v, excluded %v", root.Subject, root.ExcludedIPRanges)
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(root)
+	for name, ok := range map[string]bool{"shop.local": true, "shop.test": false, "example.com": false} {
+		p, _, err := EnsureLeaf(ca, t.TempDir(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := read(p).Verify(x509.VerifyOptions{Roots: pool, DNSName: name}); (err == nil) != ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

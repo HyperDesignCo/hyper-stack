@@ -128,6 +128,13 @@ func (a *App) SetProjectAutostart(arg string, on bool) error {
 // commands nobody has reviewed.
 func (a *App) UpAutostart(ctx context.Context) error {
 	list := a.AutostartProjects()
+	// A project shared on the network was running when the computer went off
+	// (stopping it removes its web server file), and the others count on it.
+	for _, s := range a.sites() {
+		if s.Network && a.RT.SiteRegistered(s.Name) && !a.IsProjectAutostart(s.Root) {
+			list = append(list, s.Root)
+		}
+	}
 	if len(list) == 0 {
 		a.say("No projects are set to start automatically.")
 		return nil

@@ -121,6 +121,22 @@ dialog .path{overflow-wrap:anywhere;font:13px/1.5 Consolas,Menlo,monospace}
 .check input{width:18px;height:18px;margin:2px 0 0;flex:none}
 .check .sub{display:block}
 .check+.check{margin-top:12px}
+#ask .choice:first-child{margin-top:16px}
+.choice{padding:14px 16px;border:1px solid var(--line);border-radius:10px;font-weight:500}
+.choice .sub{font-weight:400;overflow-wrap:anywhere}
+.choice input{accent-color:var(--accent)}
+.choice:has(:checked){border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+.choice:has(:focus-visible){outline:2px solid var(--link);outline-offset:2px}
+.choice input:focus-visible{outline:none}
+#device{width:min(660px,90vw)}
+#device-body{display:flex;flex-wrap:wrap;gap:20px 28px;margin:20px 0}
+#device-body ol{flex:1 1 280px;min-width:0;margin:0;padding:0;list-style:none;counter-reset:n}
+#device-body li{position:relative;padding-left:38px;font-weight:500;counter-increment:n}
+#device-body li+li{margin-top:16px}
+#device-body li::before{content:counter(n);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--side);display:grid;place-items:center;font-size:13px;font-weight:600}
+#device-body .sub{display:block;font-weight:400;overflow-wrap:anywhere}
+.code-box{flex:none;width:200px;height:200px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.code-box svg{display:block;width:100%;height:100%;fill:#17181B;stroke:none;shape-rendering:crispEdges}
 @media(prefers-reduced-motion:reduce){.switch span{transition:none}}
 #gear .name{flex:1}
 #update-mark{color:var(--link);font-weight:500}

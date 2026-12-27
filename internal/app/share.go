@@ -50,14 +50,18 @@ func (a *App) ShareURL(name string) string {
 	return ""
 }
 
-// registerSite writes the project's web server file again (with its aliases).
+// registerSite writes the project's web server file again (with its aliases, and what other devices get).
 func (a *App) registerSite(ctx context.Context, s Site) error {
 	cert, key, err := certs.EnsureLeaf(filepath.Join(a.P.Certs, "ca"), filepath.Join(a.P.Certs, "sites"), s.Domain)
 	if err != nil {
 		return err
 	}
+	network, err := a.network(s)
+	if err != nil {
+		return err
+	}
 	return a.RT.RegisterSite(ctx, rt.Site{Name: s.Name, Domain: s.Domain, Aliases: a.aliases(s), Root: s.Root,
-		WebRoot: s.WebRoot, PHP: s.PHP, CertPEM: cert, KeyPEM: key})
+		WebRoot: s.WebRoot, PHP: s.PHP, CertPEM: cert, KeyPEM: key, Network: network})
 }
 
 // Share puts a running project on a public https://<words>.trycloudflare.com

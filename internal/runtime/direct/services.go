@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hyperdesign/hyper-stack/internal/caddy"
 	"github.com/hyperdesign/hyper-stack/internal/nginx"
 	"github.com/hyperdesign/hyper-stack/internal/process"
 	rt "github.com/hyperdesign/hyper-stack/internal/runtime"
@@ -35,6 +36,9 @@ func (r *Runtime) WebName() string {
 	}
 	return "nginx"
 }
+
+// WebProgram is the web server program.
+func (r *Runtime) WebProgram() string { return r.webSpec().Bin }
 
 func (r *Runtime) nginxSpec() process.Spec {
 	return process.Spec{
@@ -226,12 +230,43 @@ func (r *Runtime) RegisterSite(ctx context.Context, site rt.Site) error {
 	if err != nil {
 		return err
 	}
-	conf = r.webAccess(site.Name, conf)
+	if err := r.writeSite(site.Name, conf); err != nil {
+		return err
+	}
+	if site.Network == nil {
+		return r.removeSiteFile(networkSite(site.Name))
+	}
+	if conf, err = r.renderNetwork(site); err != nil {
+		return err
+	}
+	return r.writeSite(networkSite(site.Name), conf)
+}
+
+// renderNetwork produces what the web server answers other devices with.
+func (r *Runtime) renderNetwork(site rt.Site) (string, error) {
+	n := site.Network
+	if isMac() {
+		return caddy.RenderNetwork(caddy.Network{Site: caddy.Site{
+			Domain: n.Host, Root: site.Root, WebRoot: site.WebRoot, FPMAddr: fmt.Sprintf("127.0.0.1:%d", r.FPMPort(site.PHP, 0)),
+			CertFile: n.CertPEM, KeyFile: n.KeyPEM, LogDir: r.P.Logs,
+			HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort, MaxBodyMB: r.S.PHP.PostMB(),
+		}, PageDir: n.PageDir, Env: n.Env})
+	}
+	return nginx.RenderNetwork(nginx.Network{Site: nginx.Site{
+		Domain: n.Host, Root: filepath.ToSlash(site.Root), WebRoot: filepath.ToSlash(site.WebRoot), FPMAddr: UpstreamName(site.PHP),
+		CertFile: filepath.ToSlash(n.CertPEM), KeyFile: filepath.ToSlash(n.KeyPEM), LogDir: filepath.ToSlash(r.P.Logs),
+		HTTPPort: r.S.HTTPPort, HTTPSPort: r.S.HTTPSPort,
+	}, PageDir: filepath.ToSlash(n.PageDir), Env: n.Env})
+}
+
+// writeSite writes one site file, and takes it back if the web server rejects it.
+func (r *Runtime) writeSite(name, conf string) error {
+	conf = r.webAccess(name, conf)
 	dir := r.webSitesDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, site.Name+r.webSiteExt())
+	path := filepath.Join(dir, name+r.webSiteExt())
 	old, readErr := os.ReadFile(path)
 	if readErr == nil && string(old) == conf {
 		return nil
@@ -258,7 +293,7 @@ func (r *Runtime) RegisterSite(ctx context.Context, site rt.Site) error {
 		} else {
 			_ = os.Remove(path)
 		}
-		return fmt.Errorf("the web server rejected the configuration for %q, so it was not activated (the other projects are unaffected): %s", site.Name, strings.TrimSpace(out))
+		return fmt.Errorf("the web server rejected the configuration for %q, so it was not activated (the other projects are unaffected): %s", strings.TrimSuffix(name, networkSuffix), strings.TrimSpace(out))
 	}
 }
 
@@ -295,6 +330,13 @@ func (r *Runtime) testWeb() (string, error) {
 
 // UnregisterSite removes a site's vhost.
 func (r *Runtime) UnregisterSite(ctx context.Context, name string) error {
+	if err := r.removeSiteFile(networkSite(name)); err != nil {
+		return err
+	}
+	return r.removeSiteFile(name)
+}
+
+func (r *Runtime) removeSiteFile(name string) error {
 	err := os.Remove(filepath.Join(r.webSitesDir(), name+r.webSiteExt()))
 	if err != nil && !os.IsNotExist(err) {
 		return err

@@ -65,7 +65,7 @@ func (p *panel) create() error {
 		p.mw = nil
 		return err
 	}
-	p.mw.ToolBar().SetVisible(false)
+	hideToolBar(p.mw)
 	p.mw.SetExitOnClose(false)
 	h := p.mw.Handle()
 	// No title bar, on top, and not on the taskbar.

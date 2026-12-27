@@ -57,7 +57,7 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 		return err
 	}
 	w.setDark(systemDark())
-	w.mw.ToolBar().SetVisible(false) // empty, but it would cover the top of the page
+	hideToolBar(w.mw)
 	w.mw.SetExitOnClose(false)
 	ni, err := newTray(w.mw, w.show, w.openWeb, w.stopAll, w.quit)
 	if err != nil {
@@ -162,6 +162,12 @@ func embedPage(web *edge.Chromium, mw *walk.MainWindow, url string, message func
 	}
 	resizePage(web, mw)
 	web.Navigate(url)
+}
+
+// hideToolBar hides the empty toolbar every window has, which would cover the top
+// of the page. Its SetVisible does nothing while the window itself is hidden.
+func hideToolBar(mw *walk.MainWindow) {
+	win.ShowWindow(mw.ToolBar().Handle(), win.SW_HIDE)
 }
 
 // focusPage and resizePage do what Chromium's Focus and Resize do, except that

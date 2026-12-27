@@ -9,7 +9,9 @@ require (
 	github.com/tailscale/win v0.0.0-20260619195133-2d76c33a64c1
 	github.com/wailsapp/go-webview2 v1.0.23
 	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/sys v0.49.0
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0
+	rsc.io/qr v0.2.0
 )
 
 require (

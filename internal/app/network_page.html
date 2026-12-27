@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Name}}</title>
+<style>
+:root{--side:#F0F1F3;--bg:#FFF;--ink:#17181B;--mute:#5A5E68;--line:#DCDEE3;--link:#2447E0}
+@media(prefers-color-scheme:dark){:root{--side:#1B1C1F;--bg:#232428;--ink:#F2F2F3;--mute:#AEB1B8;--line:#3B3D43;--link:#9CAEF1}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;min-height:100vh;padding:40px 24px 28px;display:flex;flex-direction:column;gap:20px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,p,ol{margin:0}
+h1{font-size:32px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+h2{font-size:20px;font-weight:600}
+h1+p,h2+p{margin-top:6px;color:var(--mute)}
+.btn{display:grid;place-items:center;min-height:52px;border:1px solid var(--line);border-radius:10px;color:inherit;font-weight:500;text-decoration:none}
+.main{border:0;background:#2447E0;color:#fff;font-weight:600}
+section{display:flex;flex-direction:column;gap:16px;padding-top:24px;border-top:1px solid var(--line)}
+.kinds{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--side)}
+.kinds button{flex:1;height:44px;padding:0;border:0;border-radius:7px;background:none;color:var(--mute);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.kinds [aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+ol{list-style:none;padding:0;display:flex;flex-direction:column;gap:14px;counter-reset:n}
+ol[hidden]{display:none}
+li{position:relative;padding-left:38px;counter-increment:n}
+li::before{content:counter(n);position:absolute;left:0;top:-1px;width:26px;height:26px;border-radius:50%;background:var(--side);display:grid;place-items:center;font-size:13px;font-weight:600}
+.foot{margin-top:auto;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><h1>{{.Name}}</h1><p>Shared from a computer on your network</p></header>
+<a class="btn main" href="{{.URL}}/">Open the site</a>
+<section>
+<div><h2>First time on this device?</h2><p>Install the certificate once, so the browser opens the site without a warning.</p></div>
+<div class="kinds" role="group" aria-label="Your device">
+<button type="button" data-kind="iphone" aria-pressed="true">iPhone</button>
+<button type="button" data-kind="android" aria-pressed="false">Android</button>
+<button type="button" data-kind="windows" aria-pressed="false">Windows</button>
+<button type="button" data-kind="mac" aria-pressed="false">Mac</button>
+</div>
+<ol id="iphone"><li>Open this page in Safari, download the certificate and tap Allow</li><li>In Settings, open Profile Downloaded and tap Install</li><li>In Settings, General, About, Certificate Trust Settings, turn on {{.Certificate}}</li></ol>
+<ol id="android" hidden><li>Download the certificate</li><li>In Settings, search for CA certificate and tap Install anyway</li><li>Choose the file you downloaded</li></ol>
+<ol id="windows" hidden><li>Download the certificate and open it</li><li>Choose Install Certificate, Current User, then "Place all certificates in the following store". The automatic choice does not work</li><li>Browse to Trusted Root Certification Authorities, finish and answer Yes</li><li>Close every browser window and open it again</li></ol>
+<ol id="mac" hidden><li>Download the certificate and open it</li><li>In Keychain Access, double-click {{.Certificate}}</li><li>Under Trust, choose Always Trust</li></ol>
+<a class="btn" href="/hyper-stack.crt">Download the certificate</a>
+</section>
+<p class="foot">It works only for .local addresses from this computer. You can remove it at any time.</p>
+<script>
+var buttons = document.querySelectorAll("[data-kind]");
+function show(kind) {
+  buttons.forEach(function (b) {
+    var on = b.dataset.kind === kind;
+    b.setAttribute("aria-pressed", String(on));
+    document.getElementById(b.dataset.kind).hidden = !on;
+  });
+}
+buttons.forEach(function (b) { b.onclick = function () { show(b.dataset.kind); }; });
+var ua = navigator.userAgent;
+show(/Android/.test(ua) ? "android" : /Windows/.test(ua) ? "windows" : /Macintosh/.test(ua) && navigator.maxTouchPoints < 2 ? "mac" : "iphone");
+</script>
+</body>
+</html>

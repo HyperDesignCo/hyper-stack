@@ -18,6 +18,42 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+      - name: The network finds a .local name
+        run: go test ./internal/lan -run TestAnnounce -v
+        env:
+          HYPER_TEST_LAN: "1"
+      - name: The Windows firewall lets only the local network in
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          go build -o hyper.exe ./cmd/hyper
+          me=$(cygpath -w "$PWD/hyper.exe")
+          cat > ca_test.go <<'GO'
+          package main
+
+          import (
+          	"testing"
+
+          	"github.com/hyperdesign/hyper-stack/internal/certs"
+          	"github.com/hyperdesign/hyper-stack/internal/elevate"
+          )
+
+          func TestCA(t *testing.T) {
+          	if _, err := certs.EnsureNetworkCA("ca", elevate.NetworkCAName()); err != nil {
+          		t.Fatal(err)
+          	}
+          }
+          GO
+          mkdir ci-ca && mv ca_test.go ci-ca/ && go test ./ci-ca
+          ca=$(cygpath -w "$PWD/ci-ca/ca/rootCA.pem")
+          for i in 1 2; do ./hyper.exe _elevated network 'C:\Windows\System32\curl.exe' "$me" "$ca"; done
+          certutil -store Root "Hyper Stack on $(hostname)"
+          netsh advfirewall firewall show rule name="Hyper Stack on the local network" verbose | tee rules.txt
+          [ "$(grep -c "^Program:" rules.txt)" = 2 ]
+          [ "$(grep -c "LocalSubnet" rules.txt)" = 2 ]
+          ./hyper.exe _elevated teardown
+          if certutil -store Root "Hyper Stack on $(hostname)"; then echo "still trusted"; exit 1; fi
+          if netsh advfirewall firewall show rule name="Hyper Stack on the local network"; then echo "still open"; exit 1; fi
       - name: Intel build of the native Mac window (cross-compiled on Apple Silicon)
         if: runner.os == 'macOS'
         run: CGO_ENABLED=1 GOARCH=amd64 go build -o /dev/null ./cmd/hyper
@@ -231,13 +267,29 @@ jobs:
           [ "$(code blog.test 127.0.0.1)" = 200 ]
           [ "$(code blog.test "$ip")" = 000 ]
           [ "$(code phpmyadmin.test "$ip")" = 000 ]
-          ./hyper lan on
-          [ "$(code blog.test "$ip")" = 200 ]
+          # Share one project on the network: only that one opens, and by its .local name.
+          mv "$HS/www/blog/.env" env.keep 2>/dev/null || true
+          echo "APP_URL=https://blog.test:8443" > "$HS/www/blog/.env"
+          echo '<?php echo $_SERVER["APP_URL"] ?? "-";' > "$HS/www/blog/address.php"
+          (cd "$HS/www/blog" && "$GITHUB_WORKSPACE/hyper" share --network)
+          http=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["http_port"])' "$HS/settings.json")
+          to="--resolve blog.local:8443:$ip --resolve blog.local:$http:$ip"
+          [ "$(code blog.local "$ip")" = 200 ]
+          [ "$(code blog.test "$ip")" = 000 ]
           [ "$(code phpmyadmin.test "$ip")" = 000 ]
           [ "$(code phpmyadmin.test 127.0.0.1)" = 200 ]
-          ./hyper lan off
-          [ "$(code blog.test "$ip")" = 000 ]
+          /usr/bin/curl -sS $to "http://blog.local:$http/" | grep -q "First time on this device"
+          /usr/bin/curl -sS $to -D head.txt -o ca.crt "http://blog.local:$http/hyper-stack.crt"
+          grep -qi "content-type: application/x-x509-ca-cert" head.txt
+          openssl x509 -inform der -in ca.crt -out ca.pem
+          # The system curl does not take a CA file on every macOS version; openssl does.
+          openssl s_client -connect "$ip:8443" -servername blog.local -CAfile ca.pem -verify_return_error </dev/null | grep -i "verify return code: 0"
+          got=$(/usr/bin/curl -sSk $to https://blog.local:8443/address.php); echo "PHP sees $got"
+          [ "$got" = "https://blog.local:8443" ]
+          (cd "$HS/www/blog" && "$GITHUB_WORKSPACE/hyper" share --stop)
+          [ "$(code blog.local "$ip")" = 000 ]
           [ "$(code blog.test 127.0.0.1)" = 200 ]
+          rm "$HS/www/blog/.env"; mv env.keep "$HS/www/blog/.env" 2>/dev/null || true
 
       - name: A PHP that does not exist on macOS is refused clearly
         run: |
@@ -408,6 +460,18 @@ jobs:
           kill -0 "$(cat "$pidfile")" || { cat "$HOME/Library/Application Support/HyperStack/logs/ui.log"; exit 1; }
           cat "$HOME/Library/Application Support/HyperStack/logs/ui.log"
 
+      - name: The open window makes a shared project findable by name
+        run: |
+          (cd "$HS/www/blog" && "$GITHUB_WORKSPACE/hyper" up && "$GITHUB_WORKSPACE/hyper" share --network)
+          sleep 8
+          # No --resolve, no hosts line and no -k: the name comes from the
+          # network, and this Mac trusts the certificate since the sharing.
+          if grep blog.local /etc/hosts; then exit 1; fi
+          [ "$(/usr/bin/curl -sS -m 20 -o /dev/null -w "%{http_code}" https://blog.local:8443/)" = 200 ]
+          (cd "$HS/www/blog" && "$GITHUB_WORKSPACE/hyper" share --stop)
+          sleep 5
+          if pgrep -fl "dns-sd -P blog"; then echo "the name is still announced"; exit 1; fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -456,6 +520,7 @@ jobs:
           ./hyper uninstall --purge
           test -f "$HS2/www/blog/index.php"
           test ! -d "$HS2/bin"
+          if security find-certificate -a -Z -c "Hyper Stack on" /Library/Keychains/System.keychain | grep -q "SHA-1 hash"; then echo "network certificate still trusted"; exit 1; fi
           if security find-certificate -a -Z -c "Hyper Stack Local CA" /Library/Keychains/System.keychain | grep -q "SHA-1 hash"; then echo "certificate still trusted"; exit 1; fi
 
       - name: Logs

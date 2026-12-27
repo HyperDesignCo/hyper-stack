@@ -17,13 +17,26 @@ import (
 // password, so it never answers another device.
 const PMASite = "phpmyadmin"
 
+// networkSite is the name of the file of a project shared on the network. "@"
+// cannot be part of a project's name.
+func networkSite(name string) string { return name + networkSuffix }
+
+const networkSuffix = "@network"
+
+// networkOpen reports whether any project is shared on the network.
+func (r *Runtime) networkOpen() bool {
+	files, _ := filepath.Glob(filepath.Join(r.webSitesDir(), "*"+networkSuffix+r.webSiteExt()))
+	return len(files) > 0
+}
+
 // webAccess writes who may connect into a site's web server configuration.
 func (r *Runtime) webAccess(name, conf string) string {
-	private := name == PMASite
+	shared := strings.HasSuffix(name, networkSuffix)
 	if isMac() {
-		return caddy.SetAccess(conf, r.S.LANSites && !private)
+		return caddy.SetAccess(conf, shared)
 	}
-	return nginx.SetAccess(conf, r.S.LANSites, private)
+	open := r.networkOpen()
+	return nginx.SetAccess(conf, open, !shared && (open || name == PMASite))
 }
 
 // WebAccessStale reports whether a site file still has another network rule.
@@ -43,7 +56,7 @@ func (r *Runtime) WebAccessStale() bool {
 func (r *Runtime) listenFile() string { return filepath.Join(r.nginxRun(), "listen") }
 
 func (r *Runtime) listenAddress() string {
-	if r.S.LANSites {
+	if r.networkOpen() {
 		return "*"
 	}
 	return "127.0.0.1"
@@ -56,8 +69,8 @@ func (r *Runtime) markListening() error {
 	return os.WriteFile(r.listenFile(), []byte(r.listenAddress()), 0o644) //nolint:gosec // inside our own data directory
 }
 
-// listensElsewhere reports whether nginx was started on another address than the
-// settings ask for now. Older versions left no record: they used every network.
+// listensElsewhere reports whether nginx was started on another address than it
+// needs now. Older versions left no record: they used every network.
 func (r *Runtime) listensElsewhere() bool {
 	if isMac() {
 		return false

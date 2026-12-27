@@ -13,9 +13,9 @@ import (
 const systemKeychain = "/Library/Keychains/System.keychain"
 
 // macSHA1s lists the SHA-1 fingerprints of the certificates in the system keychain
-// whose name is CAName (upper case, as "security" prints them).
-func macSHA1s() []string {
-	out, err := exec.Command("security", "find-certificate", "-a", "-Z", "-c", CAName, systemKeychain).Output()
+// whose name is name (upper case, as "security" prints them).
+func macSHA1s(name string) []string {
+	out, err := exec.Command("security", "find-certificate", "-a", "-Z", "-c", name, systemKeychain).Output() //nolint:gosec // our own names
 	if err != nil {
 		return nil
 	}
@@ -38,7 +38,7 @@ func macTrusted(caPath string) bool {
 	if err != nil {
 		return false
 	}
-	for _, h := range macSHA1s() {
+	for _, h := range append(macSHA1s(CAName), macSHA1s(NetworkCAName())...) {
 		if strings.EqualFold(h, tp) {
 			return true
 		}
@@ -53,14 +53,14 @@ func macSetupScript(caPath, username string) string {
 		systemKeychain, shQuote(caPath), shQuote(username))
 }
 
-// macTeardownScript removes every certificate named CAName and gives /etc/hosts back to root.
+// macTeardownScript removes every certificate with our two names and gives /etc/hosts back to root.
 func macTeardownScript() string {
 	// Every step is bounded (perl's alarm) so a keychain that wants a dialog cannot hang the uninstall.
 	t := `/usr/bin/perl -e 'alarm shift; exec @ARGV' 20`
-	return fmt.Sprintf(`for h in $(/usr/bin/security find-certificate -a -Z -c %[1]s %[2]s | /usr/bin/awk '/SHA-1 hash:/{print $3}'); do `+
-		`%[3]s /usr/bin/security delete-certificate -Z "$h" -t %[2]s >/dev/null 2>&1 || %[3]s /usr/bin/security delete-certificate -Z "$h" %[2]s >/dev/null 2>&1 || true; done; `+
+	return fmt.Sprintf(`for n in %[1]s %[4]s; do for h in $(/usr/bin/security find-certificate -a -Z -c "$n" %[2]s | /usr/bin/awk '/SHA-1 hash:/{print $3}'); do `+
+		`%[3]s /usr/bin/security delete-certificate -Z "$h" -t %[2]s >/dev/null 2>&1 || %[3]s /usr/bin/security delete-certificate -Z "$h" %[2]s >/dev/null 2>&1 || true; done; done; `+
 		`/usr/sbin/chown root:wheel /etc/hosts; /bin/chmod 644 /etc/hosts`,
-		shQuote(CAName), systemKeychain, t)
+		shQuote(CAName), systemKeychain, t, shQuote(NetworkCAName()))
 }
 
 // shQuote quotes a string for /bin/sh.
@@ -101,6 +101,11 @@ func macRunSetup(caPath string) error {
 	}
 	return runPrivileged(macSetupScript(caPath, username),
 		"Hyper Stack needs your password once, to trust its local certificate and to let it edit /etc/hosts.")
+}
+
+func macTrustNetwork(caPath string) error {
+	return runPrivileged(fmt.Sprintf(`/usr/bin/security add-trusted-cert -d -r trustRoot -k %s %s`, systemKeychain, shQuote(caPath)),
+		"Hyper Stack needs your password once, so this Mac trusts the .local addresses of the projects you share.")
 }
 
 func macRunTeardown() error {

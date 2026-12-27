@@ -31,7 +31,6 @@ const Settings = (() => {
       h("div", { class: "cols" },
         h("section", null, h("h2", null, "General"),
           row("s-login", "Start when I sign in", "Opens quietly next to the clock, with the projects you chose", flip("s-login", () => toggleLogin())),
-          row("s-lan", "Let other devices open my projects", "Only on a network you trust. phpMyAdmin always stays on this computer.", flip("s-lan", () => run("/api/network", { enabled: !state.settings.lan_sites }))),
           row("s-theme", "Appearance", "", select("s-theme", [["", "Same as " + system], ["light", "Light"], ["dark", "Dark"]], (e) => Theme.set(e.target.value))),
           h("div", { class: "row" }, h("span", null, el.version = h("span"), el.updateNote = h("span", { class: "sub", role: "status" })), el.update = h("button", { class: "btn small", onclick: updateClick }, "Check again")),
           h("div", { class: "row" }, h("span", null, "Projects folder", el.www = h("span", { class: "sub" })), h("button", { class: "btn small", onclick: () => api("/api/open-www", {}).catch((e) => toast(e.message)) }, "Open"))),
@@ -170,10 +169,7 @@ const Settings = (() => {
 
   function draw() {
     if (!built || !state || $("settings").hidden) return;
-    const off = busy() || !state.installed;
     el["s-login"].setAttribute("aria-checked", String(!!state.login_autostart));
-    el["s-lan"].setAttribute("aria-checked", String(!!state.settings.lan_sites));
-    el["s-lan"].disabled = off;
     if (document.activeElement !== el["s-theme"]) el["s-theme"].value = Theme.choice();
     el.www.textContent = state.www || "Not installed yet";
     el.xdebug.hidden = !state.xdebug_available;

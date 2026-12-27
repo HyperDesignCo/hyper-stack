@@ -21,7 +21,7 @@ function toast(msg) {
 function status(s) {
   if (busy() && working === s.name) return ["", s.online ? "Stopping..." : "Starting..."];
   if (s.error) return ["bad", "Problem"];
-  if (s.online) return ["on", s.share_url ? "Running, shared" : "Running"];
+  if (s.online) return ["on", s.share_url || s.network ? "Running, shared" : "Running"];
   if (!s.root_exists) return ["bad", "Folder missing"];
   return ["", s.discovered ? "Not started yet" : "Stopped"];
 }

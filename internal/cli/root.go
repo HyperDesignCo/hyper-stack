@@ -99,7 +99,6 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 	root.AddCommand(autostartCmd(run))
 	root.AddCommand(phpCmd(run))
 	root.AddCommand(phpConfigCmd(run))
-	root.AddCommand(lanCmd(run))
 	root.AddCommand(moveCmd(run))
 
 	root.AddCommand(&cobra.Command{
@@ -214,20 +213,31 @@ folder inside it for all your projects. Every folder in www becomes <folder>.tes
 	})
 	share := &cobra.Command{
 		Use:   "share",
-		Short: "Put this project on a public https address (Cloudflare quick tunnel) to show it to someone",
+		Short: "Let others open this project: at a public address, or with --network on your local network",
 		Long: `Gives the running project in this folder a temporary public address like
 https://<words>.trycloudflare.com. Anyone with the address can open the site
-until you stop sharing (hyper share --stop) or stop the project. No account is needed.`,
+until you stop sharing (hyper share --stop) or stop the project. No account is needed.
+
+With --network, phones and computers on your local network open it at
+https://<name>.local instead, while Hyper Stack is open (its window or tray icon).`,
 		Args: cobra.NoArgs,
 	}
 	share.Flags().Bool("stop", false, "stop sharing")
+	share.Flags().Bool("network", false, "on the local network only")
 	share.RunE = run(func(ctx context.Context, a *app.App, _ []string) error {
 		name, err := a.ProjectName(cwd())
 		if err != nil {
 			return err
 		}
+		network, _ := share.Flags().GetBool("network")
 		if stop, _ := share.Flags().GetBool("stop"); stop {
+			if err := a.StopNetwork(ctx, name); err != nil || network {
+				return err
+			}
 			return a.StopShare(ctx, name)
+		}
+		if network {
+			return a.ShareOnNetwork(ctx, name)
 		}
 		_, err = a.Share(ctx, name)
 		return err
