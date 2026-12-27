@@ -237,6 +237,7 @@ func (w *window) build() error {
 	return MainWindow{
 		AssignTo: &w.mw,
 		Title:    "Hyper Stack",
+		Visible:  false,
 		MinSize:  Size{Width: 880, Height: 600},
 		Size:     Size{Width: 960, Height: 640},
 		Layout:   VBox{Margins: Margins{Left: 10, Top: 10, Right: 10, Bottom: 10}},

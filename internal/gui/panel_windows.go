@@ -60,7 +60,7 @@ func (p *panel) toggle(x, y int32) {
 }
 
 func (p *panel) create() error {
-	err := MainWindow{AssignTo: &p.mw, Title: "Hyper Stack", Layout: VBox{MarginsZero: true}}.Create()
+	err := MainWindow{AssignTo: &p.mw, Title: "Hyper Stack", Visible: false, Layout: VBox{MarginsZero: true}}.Create()
 	if err != nil {
 		p.mw = nil
 		return err
