@@ -50,8 +50,10 @@ type SiteInfo struct {
 	Discovered bool             `json:"discovered"` // a www folder that was never started
 	Auto       bool             `json:"auto"`       // configured from the folder (no hyper.json)
 	Error      string           `json:"error,omitempty"`
-	Packages   bool             `json:"needs_packages"` // composer install never ran
-	ShareURL   string           `json:"share_url,omitempty"` // public address while shared
+	Packages   bool             `json:"needs_packages"`        // composer install never ran
+	ShareURL   string           `json:"share_url,omitempty"`   // public address while shared
+	NetworkURL string           `json:"network_url,omitempty"` // address for the other devices on the local network
+	Network    bool             `json:"network"`               // they can open it (while it runs)
 }
 
 // State is everything the dashboard shows.
@@ -125,6 +127,7 @@ func (a *App) State(ctx context.Context) State {
 		if a.sharing(s) {
 			si.ShareURL = "https://" + s.ShareHost
 		}
+		si.Network, si.NetworkURL = s.Network, a.NetworkURL(s.Domain)
 		for _, w := range a.workers(s) {
 			si.Workers = append(si.Workers, WorkerInfo{Command: w.command, Running: a.workerRunning(s, w), Own: w.title == w.command})
 		}

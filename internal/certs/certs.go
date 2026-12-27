@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"time"
@@ -23,7 +24,17 @@ const (
 )
 
 // EnsureCA creates the CA in dir if missing and returns the cert path.
-func EnsureCA(dir string) (string, error) {
+func EnsureCA(dir string) (string, error) { return ensureCA(dir, "Hyper Stack Local CA", "test") }
+
+// EnsureNetworkCA creates, if missing, the CA that other devices on the network
+// install to open shared projects. It
+// may only vouch for .local names, which mean nothing outside a local network.
+func EnsureNetworkCA(dir, name string) (string, error) {
+	return ensureCA(dir, name, "local")
+}
+
+// ensureCA creates a CA that may only ever vouch for names that end in zone.
+func ensureCA(dir, name, zone string) (string, error) {
 	certPath := filepath.Join(dir, caCertName)
 	keyPath := filepath.Join(dir, caKeyName)
 	if exists(certPath) && exists(keyPath) {
@@ -38,16 +49,19 @@ func EnsureCA(dir string) (string, error) {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial(),
-		Subject:               pkix.Name{Organization: []string{"Hyper Stack"}, CommonName: "Hyper Stack Local CA"},
+		Subject:               pkix.Name{Organization: []string{"Hyper Stack"}, CommonName: name},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().AddDate(10, 0, 0),
 		IsCA:                  true,
 		BasicConstraintsValid: true,
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-		// The CA may only ever vouch for *.test names. Without this, a stolen CA
-		// key could mint a trusted certificate for any website on this machine.
+		// Without this, a stolen CA key could mint a trusted certificate for any
+		// website, on every device that trusts the CA.
 		PermittedDNSDomainsCritical: true,
-		PermittedDNSDomains:         []string{"test"},
+		PermittedDNSDomains:         []string{zone},
+	}
+	if zone != "test" { // a rule about names says nothing about addresses
+		tmpl.ExcludedIPRanges = []*net.IPNet{{IP: net.IPv4zero.To4(), Mask: net.CIDRMask(0, 32)}, {IP: net.IPv6zero, Mask: net.CIDRMask(0, 128)}}
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {

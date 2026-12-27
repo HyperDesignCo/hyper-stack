@@ -44,6 +44,15 @@ type Site struct {
 	PHP     string
 	CertPEM string
 	KeyPEM  string
+	Network *Network // set while other devices on the network can open it
+}
+
+// Network is how a site answers other devices on the local network.
+type Network struct {
+	Host            string // its .local name
+	CertPEM, KeyPEM string // for Host
+	PageDir         string // the page (and certificate) served over HTTP
+	Env             [][2]string
 }
 
 // RuntimePaths are the directories doctor and logging need.

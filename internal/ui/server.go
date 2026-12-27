@@ -23,6 +23,7 @@ import (
 
 	"github.com/hyperdesign/hyper-stack/internal/app"
 	"github.com/hyperdesign/hyper-stack/internal/config"
+	"github.com/hyperdesign/hyper-stack/internal/lan"
 	"github.com/hyperdesign/hyper-stack/internal/project"
 	"github.com/hyperdesign/hyper-stack/internal/update"
 )
@@ -244,13 +245,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		s.startJob(w, "Change the PHP settings", func(ctx context.Context, a *app.App) error { return a.SetPHPSettings(ctx, in) })
 	}))
-	mux.HandleFunc("/api/network", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
-		var in struct{ Enabled bool }
-		if !decode(w, r, &in) {
-			return
-		}
-		s.startJob(w, "Change who can open the projects", func(ctx context.Context, a *app.App) error { return a.SetLANSites(ctx, in.Enabled) })
-	}))
 	mux.HandleFunc("/api/autostart", s.post(func(w http.ResponseWriter, r *http.Request, a *app.App) {
 		var in struct{ Enabled bool }
 		if !decode(w, r, &in) {
@@ -469,12 +463,31 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mail", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		s.startJob(w, "Open the mail inbox", func(ctx context.Context, a *app.App) error { return a.MailInbox(ctx) })
 	}))
+	// The code a phone scans to open a shared project.
+	mux.HandleFunc("/api/share-code", s.read(func(a *app.App, r *http.Request) (any, error) {
+		u, ok := a.NetworkPageURL(r.URL.Query().Get("name"))
+		if !ok {
+			return nil, fmt.Errorf("this project is not shared on the network")
+		}
+		size, path, err := lan.Code(u)
+		return map[string]any{"url": u, "size": size, "path": path}, err
+	}))
 	mux.HandleFunc("/api/share", s.post(func(w http.ResponseWriter, r *http.Request, _ *app.App) {
 		var in struct {
 			Name string
 			Stop bool
+			// Network means the local network, not the internet.
+			Network bool
 		}
 		if !decode(w, r, &in) {
+			return
+		}
+		if in.Network {
+			if in.Stop {
+				s.startJob(w, "Stop sharing "+in.Name, func(ctx context.Context, a *app.App) error { return a.StopNetwork(ctx, in.Name) })
+				return
+			}
+			s.startJob(w, "Share "+in.Name+" on this network", func(ctx context.Context, a *app.App) error { return a.ShareOnNetwork(ctx, in.Name) })
 			return
 		}
 		if in.Stop {

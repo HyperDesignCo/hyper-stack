@@ -105,3 +105,19 @@ func TestSetAccess(t *testing.T) {
 		t.Error("opening must give the original file back")
 	}
 }
+
+func TestRenderNetwork(t *testing.T) {
+	out, err := RenderNetwork(Network{Site: Site{Domain: "shop.local", WebRoot: "/w/shop", FPMAddr: "127.0.0.1:9083", CertFile: "/c", KeyFile: "/k", LogDir: "/l"},
+		PageDir: "/hs/run/network/shop", Env: [][2]string{{"APP_URL", "https://shop.local"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"php_fastcgi 127.0.0.1:9083 {\n        env APP_URL \"https://shop.local\"\n    }", `root * "/hs/run/network/shop"`, "http://shop.local:80 {", "redir https://shop.local{uri} 302"} {
+		if strings.Count(out, want) != 1 {
+			t.Errorf("want %q once:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "permanent") {
+		t.Errorf("the page replaces the redirect:\n%s", out)
+	}
+}

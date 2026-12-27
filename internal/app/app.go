@@ -296,6 +296,7 @@ type Site struct {
 	WebRoot   string   `json:"web_root,omitempty"`
 	Services  []string `json:"services,omitempty"`   // redis, mailpit
 	ShareHost string   `json:"share_host,omitempty"` // public tunnel address while shared
+	Network   bool     `json:"network,omitempty"`    // other devices on the local network can open it
 	// Background tasks switched on for this project (see backgroundTasks).
 	Background []string `json:"background,omitempty"`
 }
@@ -391,12 +392,6 @@ func (a *App) Up(ctx context.Context, dir string) error {
 		}
 	}
 
-	caDir := filepath.Join(a.P.Certs, "ca")
-	cert, key, err := certs.EnsureLeaf(caDir, filepath.Join(a.P.Certs, "sites"), cfg.Domain)
-	if err != nil {
-		return err
-	}
-
 	prev, _ := a.loadSite(cfg.Name)
 	if prev.PHP != cfg.PHP { // running workers would stay on the old version
 		if err := a.stopWorkers(prev); err != nil {
@@ -405,7 +400,7 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	}
 	site := Site{Name: cfg.Name, Domain: cfg.Domain, Root: root, PHP: cfg.PHP, Database: cfg.Database.Name,
 		Workers: cfg.Workers, SetupDone: prev.SetupDone, Auto: auto, WebRoot: webRoot, Services: cfg.Services,
-		ShareHost: prev.ShareHost, Background: prev.Background}
+		ShareHost: prev.ShareHost, Network: prev.Network, Background: prev.Background}
 	if err := a.saveSite(site); err != nil {
 		return err
 	}
@@ -417,7 +412,7 @@ func (a *App) Up(ctx context.Context, dir string) error {
 		return err
 	}
 	a.say("  starting the web server")
-	if err := a.RT.RegisterSite(ctx, rt.Site{Name: cfg.Name, Domain: cfg.Domain, Aliases: a.aliases(site), Root: root, WebRoot: webRoot, PHP: cfg.PHP, CertPEM: cert, KeyPEM: key}); err != nil {
+	if err := a.registerSite(ctx, site); err != nil {
 		return err
 	}
 	if err := a.RT.StartService(ctx, direct.PHPService(cfg.PHP)); err != nil {

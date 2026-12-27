@@ -26,6 +26,14 @@ func AdminPrompt() string {
 // CAName is the CA's common name, used to find it in the trust store.
 const CAName = "Hyper Stack Local CA"
 
+// NetworkCAName is the common name of the CA other devices install. It names the
+// computer, because a phone may have one of each colleague.
+func NetworkCAName() string {
+	h, _ := os.Hostname()
+	h, _, _ = strings.Cut(h, ".")
+	return "Hyper Stack on " + h
+}
+
 // HostsPath is the system hosts file.
 func HostsPath() string {
 	if runtime.GOOS == "windows" {
@@ -79,12 +87,13 @@ func CATrusted(caPath string) bool {
 // CATrustedByName reports whether any CA with our name is trusted (used by uninstall).
 func CATrustedByName() bool {
 	if runtime.GOOS == "darwin" {
-		return len(macSHA1s()) > 0
+		return len(macSHA1s(CAName))+len(macSHA1s(NetworkCAName())) > 0
 	}
 	if runtime.GOOS != "windows" {
 		return false
 	}
-	return exec.Command("certutil", "-store", "Root", CAName).Run() == nil
+	return exec.Command("certutil", "-store", "Root", CAName).Run() == nil ||
+		exec.Command("certutil", "-store", "Root", NetworkCAName()).Run() == nil //nolint:gosec // our own name
 }
 
 // SetupNeeded reports whether hyper install must request elevation for this CA.
@@ -98,17 +107,20 @@ func RunSetup(caPath string) error {
 	if runtime.GOOS != "windows" {
 		return fmt.Errorf("elevation is only implemented for Windows and macOS")
 	}
+	return runElevated(fmt.Sprintf(`_elevated setup "%s" "%s"`, caPath, os.Getenv("USERDOMAIN")+`\`+os.Getenv("USERNAME")))
+}
+
+// runElevated runs this program again as Administrator (one UAC prompt).
+func runElevated(args string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	user := os.Getenv("USERDOMAIN") + `\` + os.Getenv("USERNAME")
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-	argStr := fmt.Sprintf(`_elevated setup "%s" "%s"`, caPath, user)
-	script := fmt.Sprintf("$p = Start-Process -FilePath %s -ArgumentList %s -Verb RunAs -Wait -PassThru; exit $p.ExitCode", q(exe), q(argStr))
-	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput() //nolint:gosec // arguments are this exe and the CA path, quoted for PowerShell
+	script := fmt.Sprintf("$p = Start-Process -FilePath %s -ArgumentList %s -Verb RunAs -Wait -PassThru; exit $p.ExitCode", q(exe), q(args))
+	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput() //nolint:gosec // this exe and its own arguments, quoted for PowerShell
 	if err != nil {
-		return fmt.Errorf("the elevated setup did not complete (was the UAC prompt declined?): %w\n%s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("the elevated step did not complete (was the UAC prompt declined?): %w\n%s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -127,12 +139,26 @@ func Do(op string, args []string) error {
 			return fmt.Errorf("icacls failed: %w\n%s", err, out)
 		}
 		return nil
+	case "network": // network <web server> <this program> <caPath>
+		if len(args) != 3 {
+			return fmt.Errorf("network needs <web server> <hyper> <caPath>")
+		}
+		if err := allowFirewall(args[0], args[1]); err != nil {
+			return err
+		}
+		if out, err := exec.Command("certutil", "-addstore", "-f", "Root", args[2]).CombinedOutput(); err != nil {
+			return fmt.Errorf("certutil failed: %w\n%s", err, out)
+		}
+		return nil
 	case "teardown": // teardown <user>
+		closeFirewall()
 		// Each call removes one certificate with this name; earlier installs and
 		// test folders may each have left one, so repeat until none is left.
-		for i := 0; i < 20; i++ {
-			if exec.Command("certutil", "-delstore", "Root", CAName).Run() != nil {
-				break
+		for _, name := range []string{CAName, NetworkCAName()} {
+			for i := 0; i < 20; i++ {
+				if exec.Command("certutil", "-delstore", "Root", name).Run() != nil { //nolint:gosec // our own names
+					break
+				}
 			}
 		}
 		if len(args) == 1 {
@@ -148,17 +174,5 @@ func RunTeardown() error {
 	if runtime.GOOS == "darwin" {
 		return macRunTeardown()
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	user := os.Getenv("USERDOMAIN") + `\` + os.Getenv("USERNAME")
-	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-	argStr := fmt.Sprintf(`_elevated teardown "%s"`, user)
-	script := fmt.Sprintf("$p = Start-Process -FilePath %s -ArgumentList %s -Verb RunAs -Wait -PassThru; exit $p.ExitCode", q(exe), q(argStr))
-	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput() //nolint:gosec // arguments are this exe and the current user name, quoted for PowerShell
-	if err != nil {
-		return fmt.Errorf("the elevated teardown did not complete: %w\n%s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	return runElevated(fmt.Sprintf(`_elevated teardown "%s"`, os.Getenv("USERDOMAIN")+`\`+os.Getenv("USERNAME")))
 }

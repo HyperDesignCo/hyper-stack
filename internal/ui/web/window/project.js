@@ -18,6 +18,7 @@ const Project = (() => {
   let snaps = null;    // null while they load
   let sources = null, source = "", lines = null;
   let drawn = "";
+  let pairing = "";    // the project whose devices to help once it is shared
   const opened = new Set(); // log lines whose details are open
 
   const site = () => state && state.sites.find((s) => s.root === root);
@@ -59,11 +60,64 @@ const Project = (() => {
   }
 
   function share(s) {
-    if (s.share_url) return run("/api/share", { name: s.name, stop: true }, "");
-    confirmBox("Share " + s.name + " on the internet?", [
-      h("p", null, "Cloudflare gives it a temporary public address. Anyone who has the address can open the site until you stop sharing it or stop the project."),
-      h("p", { class: "sub" }, "No account is needed. The first time downloads about 40 MB."),
-    ], "Share", () => run("/api/share", { name: s.name }, ""));
+    const about = {
+      network: [
+        h("p", null, "Everyone works on the same site and the same database. It stays open until you stop sharing it, whenever the project runs."),
+        h("p", { class: "sub" }, "Anyone on this network can open it, so use it only on a network you trust. Your other projects and phpMyAdmin stay on this computer."),
+      ],
+      internet: [
+        h("p", null, "Anyone who has the address can open the site until you stop sharing it or stop the project."),
+        h("p", { class: "sub" }, "No account is needed. The first time downloads about 40 MB."),
+      ],
+    };
+    const text = h("div", { "aria-live": "polite" });
+    let where = s.network && !s.share_url ? "internet" : "network";
+    const option = (id, name, note) => h("label", { class: "check choice" },
+      h("input", { type: "radio", name: "where", checked: id === where, onchange: () => { where = id; text.replaceChildren(...about[id]); } }),
+      h("span", null, name, h("span", { class: "sub" }, note)));
+    text.replaceChildren(...about[where]);
+    confirmBox("Share " + s.name, [
+      option("network", "On this network", "Phones and computers here open it at " + s.network_url),
+      option("internet", "On the internet", "Cloudflare gives it a temporary public address, for someone elsewhere"),
+      text,
+    ], "Share", () => {
+      if (where === "internet") return run("/api/share", { name: s.name }, "");
+      return run("/api/share", { name: s.name, network: true }, "").then(() => { pairing = s.name; draw(); });
+    });
+    $("ask-body").querySelector(":checked").focus();
+  }
+
+  const stopSharing = (s, network) => run("/api/share", { name: s.name, network, stop: true }, "");
+
+  // The code and the steps for a phone or another computer.
+  async function device(s) {
+    let code;
+    try { code = await api("/api/share-code?name=" + encodeURIComponent(s.name)); } catch (e) { return toast(e.message); }
+    const picture = icon(code.path);
+    picture.setAttribute("viewBox", `0 0 ${code.size} ${code.size}`);
+    picture.setAttribute("role", "img");
+    picture.setAttribute("aria-label", "QR code for " + code.url);
+    picture.removeAttribute("aria-hidden");
+    const step = (name, note) => h("li", null, h("span", null, name, h("span", { class: "sub" }, note)));
+    $("device-body").replaceChildren(h("div", { class: "code-box" }, picture), h("ol", null,
+      step("Join the same network", "The device must be on this network, not a guest one"),
+      step("Scan the code", "Or type " + code.url + " in the browser"),
+      step("Install the certificate, once per device", "The page that opens shows how. Without it the browser warns first, and you can still continue")));
+    $("device-copy").onclick = () => copy(code.url);
+    if (!$("ask").open && !$("device").open) $("device").showModal();
+    $("device-done").focus();
+  }
+
+  // One line per way it is shared.
+  function shared(s) {
+    const line = (id, text, url, network) => h("div", { class: "shared" }, h("span", null, text + " ", h("b", null, url)),
+      h("div", { class: "acts" }, btn("copy " + id, "Copy", () => copy(url), { class: "btn small" }),
+        network && btn("device", "Connect a device", () => device(s), { class: "btn small" }),
+        btn("stop " + id, "Stop sharing", () => stopSharing(s, network), { class: "btn small", disabled: busy() })));
+    return [
+      s.network && line("network", s.online ? "Anyone on this network can open it at" : "When it runs, anyone on this network can open it at", s.network_url, true),
+      s.share_url && line("share", "Anyone on the internet can open it at", s.share_url, false),
+    ].filter(Boolean);
   }
 
   function snapshot(s) {
@@ -146,7 +200,7 @@ const Project = (() => {
   }
   const does = (tool) => ({
     editor: "Open in " + state.editor, terminal: "Open a terminal with the project's PHP", folder: "Open the project folder",
-    database: "Open the database in phpMyAdmin", mail: "Open the mail the projects sent", share: "Give the project a public address",
+    database: "Open the database in phpMyAdmin", mail: "Open the mail the projects sent", share: "Let other people or devices open the project",
   })[tool];
 
   function overview(s) {
@@ -215,6 +269,10 @@ const Project = (() => {
   function draw() {
     const s = site();
     if (!s) return;
+    if (pairing === s.name && !busy()) {
+      pairing = "";
+      if (s.network) device(s);
+    }
     const key = JSON.stringify([s, busy(), working, tab, snaps, sources, source, lines, state.editor, state.php_versions, state.login_autostart]);
     if (key === drawn) return;
     // Redrawing would close an open list or lose the text being selected.
@@ -228,12 +286,10 @@ const Project = (() => {
       s.error || !s.root_exists ? h("p", { class: "problem", role: "status" }, s.error || "The folder " + s.root + " is missing.") : "",
       s.needs_packages && !s.error ? h("div", { class: "missing" }, h("span", null, "Its packages are not installed", h("span", { class: "sub" }, " (composer install)")),
         btn("packages", "Install them", () => run("/api/add", { kind: "folder", path: s.root }, s.name), { class: "btn small", disabled: busy() })) : "",
-      s.share_url ? h("div", { class: "shared" }, h("span", null, "Anyone can open it at ", h("b", null, s.share_url)),
-        h("div", { class: "acts" }, btn("copy share", "Copy", () => copy(s.share_url), { class: "btn small" }),
-          btn("stop share", "Stop sharing", () => share(s), { class: "btn small", disabled: busy() }))) : "",
+      ...shared(s),
       h("div", { class: "tools" }, ...TOOLS.map(([id, name, d]) => {
         const why = blocked(id, s);
-        return h("button", { "data-key": "tool " + id, title: why || does(id), disabled: !!why, onclick: () => use(id, s) }, icon(d), id === "share" && s.share_url ? "Stop sharing" : name);
+        return h("button", { "data-key": "tool " + id, title: why || does(id), disabled: !!why, onclick: () => use(id, s) }, icon(d), name);
       })),
       h("div", { class: "tabs", role: "tablist" }, ...TABS.map(([id, name]) => h("button", { role: "tab", id: "tab-" + id, "data-key": "tab " + id,
         "aria-selected": String(id === tab), "aria-controls": "panel", tabindex: id === tab ? "0" : "-1", onclick: () => show(id), onkeydown: arrows }, name))),

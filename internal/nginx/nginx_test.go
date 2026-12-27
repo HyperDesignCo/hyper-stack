@@ -75,3 +75,20 @@ func TestSetAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderNetwork(t *testing.T) {
+	s := site()
+	s.Domain, s.HTTPSPort = "bazooka.local", 8443
+	out, err := RenderNetwork(Network{Site: s, PageDir: "C:/hs/run/network/bazooka", Env: [][2]string{{"APP_URL", "https://bazooka.local:8443"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`root "C:/hs/run/network/bazooka";`, "return 302 https://$host:8443$request_uri;", "listen 8443 ssl;", `fastcgi_param APP_URL "https://bazooka.local:8443";`} {
+		if strings.Count(out, want) != 1 {
+			t.Errorf("want %q once:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "server {") != 2 || strings.Contains(out, "return 301") {
+		t.Errorf("the page replaces the redirect:\n%s", out)
+	}
+}

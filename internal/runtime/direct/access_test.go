@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/hyperdesign/hyper-stack/internal/config"
 )
 
 // Site files of 0.9.1 and older answered every network, phpMyAdmin included.
@@ -43,19 +41,20 @@ func TestOldSiteFilesAreClosedToTheNetwork(t *testing.T) {
 		if !strings.Contains(blog, closed) || !strings.Contains(pma, closed) || r.WebAccessStale() {
 			t.Errorf("mac=%v: still open:\n%s%s", mac, blog, pma)
 		}
-		r.S.LANSites = true
-		if !r.WebAccessStale() {
-			t.Errorf("mac=%v: a changed setting must be noticed", mac)
+		must(os.WriteFile(file(networkSite("shop")), []byte(old), 0o600))
+		if !mac && !r.WebAccessStale() { // on a Mac the other files stay as they are
+			t.Errorf("mac=%v: a newly shared project must be noticed", mac)
 		}
 		blog, pma = apply()
-		if blog != old {
-			t.Errorf("mac=%v: the project must be open:\n%s", mac, blog)
+		shop, _ := os.ReadFile(file(networkSite("shop")))
+		if string(shop) != old {
+			t.Errorf("mac=%v: the shared project must be open:\n%s", mac, shop)
+		}
+		if !strings.Contains(blog, "deny all;") && !strings.Contains(blog, "abort @network") {
+			t.Errorf("mac=%v: the other projects must stay closed:\n%s", mac, blog)
 		}
 		if !strings.Contains(pma, "deny all;") && !strings.Contains(pma, "abort @network") {
 			t.Errorf("mac=%v: phpMyAdmin must stay closed:\n%s", mac, pma)
 		}
-	}
-	if config.DefaultSettings().LANSites {
-		t.Error("closed must be the default")
 	}
 }
