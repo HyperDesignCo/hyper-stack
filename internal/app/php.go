@@ -34,7 +34,8 @@ func (a *App) availablePHP() []string {
 
 // resolve is project.Resolve for a folder this app may know already. A version
 // detected from the folder is the lowest one that will do; a project that was
-// started on a newer one stays there, so an update never moves it back.
+// started on a newer one stays there, so an update never moves it back. It
+// also keeps the database it uses, which may not be named after the folder.
 func (a *App) resolve(root string) (*project.Config, bool, error) {
 	cfg, auto, err := project.Resolve(root)
 	if err != nil || !auto {
@@ -43,6 +44,9 @@ func (a *App) resolve(root string) (*project.Config, bool, error) {
 	s, ok := a.loadSite(cfg.Name)
 	if !ok || !s.Auto || !project.IsSupportedPHP(s.PHP) || !strings.EqualFold(filepath.Clean(s.Root), filepath.Clean(root)) {
 		return cfg, auto, nil
+	}
+	if s.SetupDone && s.Database != "" {
+		cfg.Database.Name = s.Database
 	}
 	if s.PHP[0] == cfg.PHP[0] && s.PHP > cfg.PHP { // "8.4" and "8.2"; never from 7 to 8
 		cfg.PHP = s.PHP
@@ -85,7 +89,11 @@ func (a *App) SetProjectPHP(ctx context.Context, arg, version string) error {
 	if !dirExists(dir) {
 		return fmt.Errorf("%s is not a folder", dir)
 	}
-	if err := writePHPVersion(dir, version); err != nil {
+	cfg, _, err := a.resolve(dir)
+	if err != nil {
+		return err
+	}
+	if err := writePHPVersion(dir, version, cfg.Database.Name); err != nil {
 		return err
 	}
 	a.say("%s now uses PHP %s (saved in hyper.json)", filepath.Base(dir), version)
@@ -102,8 +110,8 @@ func (a *App) SetProjectPHP(ctx context.Context, arg, version string) error {
 }
 
 // writePHPVersion sets "php" in dir/hyper.json, creating the file from the
-// folder's automatic settings when there is none.
-func writePHPVersion(dir, version string) error {
+// folder's automatic settings and the database db when there is none.
+func writePHPVersion(dir, version, db string) error {
 	path := filepath.Join(dir, "hyper.json")
 	doc := map[string]any{}
 	b, err := os.ReadFile(path)
@@ -119,7 +127,7 @@ func writePHPVersion(dir, version string) error {
 			return aerr
 		}
 		doc["name"] = cfg.Name
-		doc["database"] = map[string]any{"engine": "mysql", "name": cfg.Database.Name}
+		doc["database"] = map[string]any{"engine": "mysql", "name": db}
 		if len(cfg.Services) > 0 { // with a hyper.json they are no longer detected
 			doc["services"] = cfg.Services
 		}

@@ -35,7 +35,7 @@ type Config struct {
 
 var (
 	nameRe   = regexp.MustCompile(`^[a-z0-9-]+$`)
-	dbNameRe = regexp.MustCompile(`^[a-z0-9_]+$`)
+	dbNameRe = regexp.MustCompile(`^[a-z0-9_][a-z0-9_-]*$`)
 
 	// 7.4, 8.0 and 8.1 exist so an old project can run as it is and be upgraded
 	// one step at a time (Laravel 5.8 to 8 need 7.4, 9 and 10 need 8.1).
@@ -105,7 +105,7 @@ func (c *Config) Validate() error {
 	if c.Database.Name == "" {
 		add("database.name", "is required")
 	} else if !dbNameRe.MatchString(c.Database.Name) {
-		add("database.name", fmt.Sprintf("%q must match ^[a-z0-9_]+$", c.Database.Name))
+		add("database.name", fmt.Sprintf("%q must match ^[a-z0-9_][a-z0-9_-]*$", c.Database.Name))
 	}
 	for i, s := range c.Services {
 		if !contains(services, s) {
