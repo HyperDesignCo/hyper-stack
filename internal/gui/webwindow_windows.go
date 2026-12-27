@@ -48,6 +48,7 @@ func runWeb(b Backend, show bool, onQuit func()) error {
 	err := MainWindow{
 		AssignTo: &w.mw,
 		Title:    "Hyper Stack",
+		Visible:  false,
 		MinSize:  Size{Width: 880, Height: 600},
 		Size:     Size{Width: 1240, Height: 760},
 		Layout:   VBox{MarginsZero: true},
