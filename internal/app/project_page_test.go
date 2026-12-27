@@ -155,7 +155,7 @@ func TestBackgroundTasks(t *testing.T) {
 func TestPHPChangeKeepsTheDetectedServices(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "shop")
 	write(t, filepath.Join(dir, ".env"), "CACHE_STORE=redis\nREDIS_HOST=127.0.0.1\n")
-	if err := writePHPVersion(dir, "8.4"); err != nil {
+	if err := writePHPVersion(dir, "8.4", "from_app"); err != nil {
 		t.Fatal(err)
 	}
 	if m := readJSON(t, filepath.Join(dir, "hyper.json")); len(m["services"].([]any)) != 1 {

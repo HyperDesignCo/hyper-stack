@@ -16,7 +16,7 @@
       "required": ["engine", "name"],
       "properties": {
         "engine": { "const": "mysql" },
-        "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "name": { "type": "string", "pattern": "^[a-z0-9_][a-z0-9_-]*$" },
         "seed": { "type": "boolean", "default": false }
       }
     },

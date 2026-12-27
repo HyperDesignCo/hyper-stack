@@ -83,7 +83,7 @@ What Hyper Stack works out from the folder alone (no `hyper.json` needed):
 | Address | `<folder>.test` (`My Shop` becomes `my-shop.test`) |
 | PHP version | the lowest of 7.4, 8.0, 8.1, 8.2, 8.3, 8.4 that satisfies `composer.json` and every package in `composer.lock`; otherwise 8.3 |
 | Web root | `public/`, `public_html/` or `web/` if it contains an index file, else the folder itself |
-| Database | created automatically, named after the folder (`my_shop`) |
+| Database | created automatically, named after the folder (`my_shop`). If you point a started project's `.env` at another database on this MySQL, that one is used from then on |
 | `.env` | for Laravel-style folders only: `APP_URL`, `DB_*` are filled in; everything else is kept |
 | Redis | started if `.env` uses it (`CACHE_STORE`, `SESSION_DRIVER` or `QUEUE_CONNECTION` is `redis`), and `REDIS_HOST`/`REDIS_PORT` are filled in |
 | Mail | if `.env` sends mail over SMTP to this machine, `MAIL_HOST`/`MAIL_PORT` point at Mailpit, so every email lands in **Mail inbox** instead of a real mailbox |

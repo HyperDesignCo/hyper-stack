@@ -300,6 +300,8 @@ type Site struct {
 	Background []string `json:"background,omitempty"`
 }
 
+func (a *App) mysqlPort() string { return fmt.Sprint(a.S.MySQLPort) }
+
 func (a *App) siteFile(name string) string { return filepath.Join(a.P.Sites, name+".json") }
 
 func (a *App) saveSite(s Site) error {
@@ -312,6 +314,13 @@ func (a *App) loadSite(name string) (Site, bool) {
 	b, err := os.ReadFile(a.siteFile(name))
 	if err != nil || json.Unmarshal(b, &s) != nil {
 		return s, false
+	}
+	// Someone may have pointed .env at another database since the last start:
+	// that one is the project's now. A hyper.json says it itself.
+	if s.Auto && s.SetupDone {
+		if db := a.envDatabase(s.Root); db != "" {
+			s.Database = db
+		}
 	}
 	return s, true
 }
@@ -426,10 +435,13 @@ func (a *App) Up(ctx context.Context, dir string) error {
 	if project.IsLaravelLike(root) || (!auto && hasEnvFile(root)) {
 		values := map[string]string{
 			"APP_URL": a.S.SiteURL(cfg.Domain), "DB_CONNECTION": "mysql", "DB_HOST": "127.0.0.1",
-			"DB_PORT": fmt.Sprint(a.S.MySQLPort), "DB_DATABASE": cfg.Database.Name, "DB_USERNAME": "root", "DB_PASSWORD": pw,
+			"DB_PORT": a.mysqlPort(), "DB_DATABASE": cfg.Database.Name, "DB_USERNAME": "root", "DB_PASSWORD": pw,
 		}
 		for k, v := range project.ServiceEnv(cfg.Services, envfile.Read(root), a.S.RedisPort, a.S.MailSMTP) {
 			values[k] = v
+		}
+		if old := readEnv(root)["DB_DATABASE"]; old != "" && !strings.EqualFold(old, cfg.Database.Name) {
+			a.say("  .env: DB_DATABASE changed from %s to %s", old, cfg.Database.Name)
 		}
 		err = envfile.UpdateFile(root, values)
 		if err != nil {
@@ -688,6 +700,13 @@ func (a *App) SetConfig(key, value string) error {
 	case "https_port":
 		a.S.HTTPSPort = n
 	case "mysql_port":
+		// The .env files name the old port until each project starts again, so
+		// remember the databases they use now.
+		for _, s := range a.sites() {
+			if err := a.saveSite(s); err != nil {
+				return err
+			}
+		}
 		a.S.MySQLPort = n
 	case "redis_port":
 		a.S.RedisPort = n

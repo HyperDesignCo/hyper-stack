@@ -180,6 +180,19 @@ jobs:
           echo "phpMyAdmin HTTP $code"
           [ "$code" = 200 ]
 
+      - name: A started project keeps the database its .env names
+        run: |
+          hyper="$PWD/hyper"
+          mkdir -p "$HS/www/keep" && cd "$HS/www/keep"
+          echo '<?php echo "ok";' > index.php
+          printf 'APP_NAME=keep\nDB_CONNECTION=mysql\nDB_DATABASE=laravel\n' > .env
+          "$hyper" up
+          grep -x "DB_DATABASE=keep" .env   # a new project gets its own
+          sed -i '' 's/^DB_DATABASE=.*/DB_DATABASE=keep_other/' .env
+          "$hyper" up | tee up.txt
+          grep -x "DB_DATABASE=keep_other" .env
+          grep -q "created database keep_other" up.txt
+
       - name: Switch PHP version
         run: |
           ./hyper php 8.1 blog

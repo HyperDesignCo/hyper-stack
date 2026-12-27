@@ -30,7 +30,7 @@ func TestWritePHPVersionKeepsEverythingElse(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "hyper.json"), []byte(orig), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePHPVersion(dir, "7.4"); err != nil {
+	if err := writePHPVersion(dir, "7.4", "from_app"); err != nil {
 		t.Fatal(err)
 	}
 	m := readJSON(t, filepath.Join(dir, "hyper.json"))
@@ -48,11 +48,11 @@ func TestWritePHPVersionCreatesTheFileFromTheFolder(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePHPVersion(dir, "7.4"); err != nil {
+	if err := writePHPVersion(dir, "7.4", "from_app"); err != nil {
 		t.Fatal(err)
 	}
 	m := readJSON(t, filepath.Join(dir, "hyper.json"))
-	if m["name"] != "my-old-app" || m["php"] != "7.4" || m["database"].(map[string]any)["name"] != "my_old_app" {
+	if m["name"] != "my-old-app" || m["php"] != "7.4" || m["database"].(map[string]any)["name"] != "from_app" {
 		t.Errorf("created file wrong: %v", m)
 	}
 }
@@ -63,7 +63,7 @@ func TestWritePHPVersionRefusesBrokenJSON(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "hyper.json"), []byte(bad), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePHPVersion(dir, "8.1"); err == nil {
+	if err := writePHPVersion(dir, "8.1", "from_app"); err == nil {
 		t.Fatal("must not overwrite a file it cannot read")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "hyper.json")); string(b) != bad {

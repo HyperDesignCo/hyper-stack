@@ -80,10 +80,14 @@ func (a *App) databaseRemovable(site Site) error {
 		return fmt.Errorf("the database %s belongs to MySQL itself, so it is not deleted", site.Database)
 	}
 	used := func(root, db string) error {
-		if samePath(root, site.Root) || !strings.EqualFold(db, site.Database) {
+		if samePath(root, site.Root) {
 			return nil
 		}
-		return fmt.Errorf("the project in %s uses the database %s too, so it is not deleted", root, db)
+		// Its .env may name another database than the one known here, or more than one.
+		if !slices.ContainsFunc(append(envDatabases(root), db), func(n string) bool { return strings.EqualFold(n, site.Database) }) {
+			return nil
+		}
+		return fmt.Errorf("the project in %s uses the database %s too, so it is not deleted", root, site.Database)
 	}
 	for _, s := range a.sites() {
 		if err := used(s.Root, s.Database); err != nil {
@@ -91,10 +95,12 @@ func (a *App) databaseRemovable(site Site) error {
 		}
 	}
 	for _, dir := range a.allFolders() { // also those that were never started, or removed from the list
+		db := ""
 		if cfg, _, err := a.resolve(dir); err == nil {
-			if err := used(dir, cfg.Database.Name); err != nil {
-				return err
-			}
+			db = cfg.Database.Name
+		}
+		if err := used(dir, db); err != nil {
+			return err
 		}
 	}
 	return nil
