@@ -1,6 +1,7 @@
 package lan
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"sync"
@@ -9,6 +10,8 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 	"golang.org/x/sys/windows"
 )
+
+func isClosed(err error) bool { return errors.Is(err, net.ErrClosed) }
 
 // Windows can announce a service (DnsServiceRegister) but not a name of our
 // own, so on Windows this program answers for it itself. Port 5353 is shared:

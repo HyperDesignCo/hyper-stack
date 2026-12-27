@@ -1,7 +1,6 @@
 package lan
 
 import (
-	"errors"
 	"net"
 	"strings"
 
@@ -71,8 +70,6 @@ func reply(m dnsmessage.Message, host string, ip net.IP, ttl uint32) ([]byte, er
 	}}
 	return m.Pack()
 }
-
-func isClosed(err error) bool { return errors.Is(err, net.ErrClosed) }
 
 // interfaceOf is the network interface that has the address ip.
 func interfaceOf(ip net.IP) *net.Interface {

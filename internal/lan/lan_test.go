@@ -1,14 +1,23 @@
 package lan
 
 import (
+	"errors"
 	"net"
 	"os"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
+
+// unreachable reports whether err means this host cannot send to the multicast
+// group at all: some CI runners (GitHub's hosted macOS) route no multicast, so
+// the live test is skipped there rather than failed. A real network routes it.
+func unreachable(err error) bool {
+	return errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH)
+}
 
 func TestHost(t *testing.T) {
 	for in, want := range map[string]string{"shop.test": "shop.local", "ackd12.test": "ackd12.local", "api.shop.test": "api-shop.local"} {
@@ -54,6 +63,10 @@ func TestAnnounce(t *testing.T) {
 	}
 	got, err := Lookup(host, 3*time.Second)
 	t.Logf("%s is %v, want %s (%v)", host, got, ip, err)
+	if unreachable(err) {
+		stop()
+		t.Skip("this network routes no multicast:", err)
+	}
 	if !slices.Contains(got, ip) {
 		t.Error("nobody answers for the name")
 	}
