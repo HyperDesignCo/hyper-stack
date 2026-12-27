@@ -7,10 +7,18 @@ import (
 	"errors"
 	"net"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
+
+// Unreachable reports whether err means this computer cannot send to the
+// multicast group at all, because the network carries no multicast. The name
+// cannot be looked up or announced there, but the server still runs.
+func Unreachable(err error) bool {
+	return errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH)
+}
 
 // Host is the name of a project on the network: shop.test is shop.local. A name
 // with more parts is joined, because .local names have only one.

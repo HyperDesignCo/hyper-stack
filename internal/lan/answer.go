@@ -70,17 +70,3 @@ func reply(m dnsmessage.Message, host string, ip net.IP, ttl uint32) ([]byte, er
 	}}
 	return m.Pack()
 }
-
-// interfaceOf is the network interface that has the address ip.
-func interfaceOf(ip net.IP) *net.Interface {
-	ifs, _ := net.Interfaces()
-	for _, i := range ifs {
-		addrs, _ := i.Addrs()
-		for _, a := range addrs {
-			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
-				return &i
-			}
-		}
-	}
-	return nil
-}

@@ -13,6 +13,20 @@ import (
 
 func isClosed(err error) bool { return errors.Is(err, net.ErrClosed) }
 
+// interfaceOf is the network interface that has the address ip.
+func interfaceOf(ip net.IP) *net.Interface {
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return &i
+			}
+		}
+	}
+	return nil
+}
+
 // Windows can announce a service (DnsServiceRegister) but not a name of our
 // own, so on Windows this program answers for it itself. Port 5353 is shared:
 // Windows, browsers and this program all listen on it.

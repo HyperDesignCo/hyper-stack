@@ -148,6 +148,10 @@ func (a *App) ShareOnNetwork(ctx context.Context, name string) error {
 	}
 	a.say("  checking that nobody else uses %s", host)
 	others, err := lan.Lookup(host, 1500*time.Millisecond)
+	if lan.Unreachable(err) {
+		a.say("  this network carries no multicast, so the name may not reach other devices")
+		err = nil
+	}
 	if err != nil {
 		return err
 	}
