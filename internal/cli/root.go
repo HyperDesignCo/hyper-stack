@@ -301,7 +301,7 @@ https://<name>.local instead, while Hyper Stack is open (its window or tray icon
 		RunE: func(cmd *cobra.Command, args []string) error { return elevate.Do(args[0], args[1:]) },
 	})
 	exe, _ := os.Executable()
-	if args := bundleArgs(runtime.GOOS, exe, os.Args[1:]); args != nil {
+	if args := launchArgs(runtime.GOOS, exe, os.Args[1:], doubleClicked()); args != nil {
 		root.SetArgs(args)
 	}
 	return root.Execute()

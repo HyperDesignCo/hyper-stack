@@ -72,7 +72,9 @@ Open a new terminal afterwards so the new PATH is picked up.`,
 		if res.Autostart {
 			fmt.Println("The dashboard will start when you log in.")
 		}
-		if wasRunning {
+		// show also means "open the window now": a double-click installs and
+		// then opens the dashboard, even though nothing was running before.
+		if wasRunning || show {
 			if _, err := ui.Launch(p, res.ExePath, show, false); err != nil {
 				return err
 			}
