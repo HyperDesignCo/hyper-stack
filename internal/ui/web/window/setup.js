@@ -31,17 +31,20 @@ const Setup = (() => {
     el.path = h("b");
     el.change = h("button", { type: "button", class: "btn", "data-key": "s-change", onclick: pick }, "Change");
     el.www = h("p", { class: "sub" });
-    el.taken = h("p", { class: "quiet" });
+    el.takenText = h("span");
+    el.taken = h("div", { class: "note", role: "status" }, icon("M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v5M12 8h.01"), el.takenText);
+    el.hints = {};
     for (const [id] of PORTS) {
       el.ports[id] = h("input", { id: "s-" + id, class: "field num", type: "number", min: 1, max: 65535, required: true, value: state.settings[id + "_port"] });
+      el.hints[id] = h("span", { class: "hint" });
     }
-    el.more = h("details", { class: "more" }, h("summary", null, "Ports"),
-      ...PORTS.map(([id, name]) => h("div", { class: "row" }, h("label", { for: "s-" + id }, name), el.ports[id])));
+    el.portsBox = h("div", { class: "ports" }, h("span", { class: "sub" }, "Ports"),
+      ...PORTS.map(([id, name]) => h("div", { class: "row" }, h("label", { for: "s-" + id }, name, el.hints[id]), el.ports[id])));
     el.problem = h("p", { class: "problem", role: "alert" });
     el.go = h("button", { class: "btn main", "data-key": "s-go" });
     el.form = h("form", { onsubmit: send, novalidate: true },
       h("div", { class: "place" }, h("div", null, h("span", { class: "sub" }, "Folder"), el.path), el.change),
-      el.www, el.taken, el.more,
+      el.www, el.taken, el.portsBox,
       h("p", { class: "quiet" }, (state.configured ? "" : "It downloads about 350 MB and needs 2 GB of free space. ") +
         (mac ? "macOS asks for your password once." : "Windows asks for permission once: choose Yes.")),
       el.problem, h("div", { class: "acts" }, el.go));
@@ -56,8 +59,14 @@ const Setup = (() => {
   async function propose() {
     try {
       const p = await api("/api/install-ports");
-      for (const [id] of PORTS) el.ports[id].value = p[id];
-      el.taken.textContent = p.taken ? p.taken.join(". ") + ". Hyper Stack will use other ports, so both can run." : "";
+      for (const [id] of PORTS) {
+        el.ports[id].value = p[id];
+        const was = state.settings[id + "_port"];
+        const moved = String(p[id]) !== String(was);
+        el.hints[id].textContent = moved ? was + " in use" : "";
+        el.hints[id].hidden = !moved;
+      }
+      el.takenText.textContent = p.taken ? p.taken.join(". ") + ". Hyper Stack will use other ports, so both can run." : "";
       el.taken.hidden = !p.taken;
     } catch (_) { /* the usual ones stay, and the program checks them again */ }
   }
@@ -124,7 +133,6 @@ const Setup = (() => {
     const bad = PORTS.find(([id]) => !el.ports[id].checkValidity());
     if (bad) {
       failed = `The ${bad[1]} port must be a number between 1 and 65535.`;
-      el.more.open = true;
       paint();
       el.ports[bad[0]].focus();
       return;
@@ -139,7 +147,6 @@ const Setup = (() => {
       await watch();
     } catch (err) {
       failed = err.message;
-      if (/\bport\b/i.test(failed)) el.more.open = true;
     }
     started = false;
     draw();

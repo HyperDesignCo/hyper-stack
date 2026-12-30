@@ -205,6 +205,10 @@ dialog .path{overflow-wrap:anywhere;font:13px/1.5 Consolas,Menlo,monospace}
 .place>div{min-width:0}
 .place b{display:block;min-height:22px;font-weight:500;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .place .btn{flex:none;background:var(--bg)}
+.note{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--side)}
+.note svg{margin-top:1px;color:var(--mute)}
+.ports{margin-top:18px}
+.hint{margin-left:8px;font-size:13px;font-weight:400;color:var(--mute)}
 .steps{list-style:none;margin:24px 0 0;padding:0}
 .steps li{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line);color:var(--mute)}
 .steps .dot{margin:0 4.5px}
