@@ -1,7 +1,7 @@
 <#
   Builds the Windows release locally, exactly like the CI release job does.
-  Output: dist\hyper-windows-amd64.zip, dist\hyper-darwin-arm64, dist\hyper-darwin-amd64,
-          dist\checksums.txt, dist\install.ps1, dist\install.sh
+  Output: dist\hyper-windows-amd64.zip, dist\hyper-windows-amd64.exe, dist\hyper-darwin-arm64,
+          dist\hyper-darwin-amd64, dist\checksums.txt, dist\install.ps1, dist\install.sh
 
   Usage:  .\scripts\build.ps1 -Version 0.1.0
 #>
@@ -36,6 +36,8 @@ if ($LASTEXITCODE) { throw 'build failed' }
 Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED
 
 Compress-Archive -Path "$dist\hyper.exe" -DestinationPath "$dist\hyper-windows-amd64.zip" -Force
+# Also ship the program on its own, to download and run without the installer script.
+Copy-Item "$dist\hyper.exe" "$dist\hyper-windows-amd64.exe"
 Remove-Item "$dist\hyper.exe"
 if ($MacDir) {
     foreach ($arch in 'arm64', 'amd64') { Copy-Item (Join-Path $MacDir "hyper-darwin-$arch") "$dist\hyper-darwin-$arch" }
@@ -48,7 +50,7 @@ if ($MacDir) {
         Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED
     }
 }
-$assets = @('hyper-windows-amd64.zip', 'hyper-darwin-arm64', 'hyper-darwin-amd64', 'install.ps1', 'install.sh')
+$assets = @('hyper-windows-amd64.zip', 'hyper-windows-amd64.exe', 'hyper-darwin-arm64', 'hyper-darwin-amd64', 'install.ps1', 'install.sh')
 if ($MacDir -and (Test-Path (Join-Path $MacDir 'HyperStack-mac.dmg'))) {
     Copy-Item (Join-Path $MacDir 'HyperStack-mac.dmg') "$dist\HyperStack-mac.dmg"
     $assets += 'HyperStack-mac.dmg'

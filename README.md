@@ -6,7 +6,7 @@ Status: **Windows and macOS are supported.** The macOS version is tested on ever
 
 Hyper Stack is open source and free to use. You do not need a GitHub account to install it: the installers below download the latest release from this repository's [Releases](https://github.com/HyperDesignCo/hyper-stack/releases) page and check its SHA-256 checksum before installing anything.
 
-Current release: **v0.8.4**. The Windows and macOS programs are built by GitHub Actions from the tagged source.
+Current release: **v0.9.8**. The Windows and macOS programs are built by GitHub Actions from the tagged source.
 
 ## Install (Windows)
 
@@ -17,7 +17,9 @@ irm https://github.com/HyperDesignCo/hyper-stack/releases/latest/download/instal
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Install
 ```
 
-Options: `-Version v0.8.4` (install a specific release), `-Autostart` (start at sign-in), `-Install` (also run `hyper install`).
+Options: `-Version v0.9.8` (install a specific release), `-Autostart` (start at sign-in), `-Install` (also run `hyper install`).
+
+**Or download the program directly:** [hyper-windows-amd64.exe](https://github.com/HyperDesignCo/hyper-stack/releases/latest/download/hyper-windows-amd64.exe). Double-click it to set itself up and open the dashboard, or run `.\hyper-windows-amd64.exe self-install` in a terminal. It downloads the runtimes the first time a project starts. SmartScreen may warn about the unsigned exe: choose **More info, Run anyway**.
 
 It puts `hyper.exe` on your PATH, adds a **Hyper Stack** Start menu entry, then asks **where to install**:
 

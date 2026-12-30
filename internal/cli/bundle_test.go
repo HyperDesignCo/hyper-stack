@@ -1,23 +1,30 @@
 package cli
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestBundleArgs(t *testing.T) {
+func TestLaunchArgs(t *testing.T) {
 	app := "/Applications/Hyper Stack.app/Contents/MacOS/hyper"
+	win := `C:\Users\me\Downloads\hyper-windows-amd64.exe`
 	for _, c := range []struct {
+		name      string
 		goos, exe string
 		args      []string
-		opens     bool
+		clicked   bool
+		want      []string
 	}{
-		{"darwin", app, nil, true},
-		{"darwin", app, []string{"-psn_0_12345"}, true},
-		{"darwin", app, []string{"status"}, false},
-		{"darwin", "/usr/local/bin/hyper", nil, false},
-		{"windows", app, nil, false},
+		{"mac bundle, no args", "darwin", app, nil, false, []string{"ui"}},
+		{"mac bundle, psn", "darwin", app, []string{"-psn_0_12345"}, false, []string{"ui"}},
+		{"mac bundle, a command", "darwin", app, []string{"status"}, false, nil},
+		{"mac cli binary", "darwin", "/usr/local/bin/hyper", nil, false, nil},
+		{"windows double-click", "windows", win, nil, true, []string{"self-install", "--show"}},
+		{"windows from a terminal", "windows", win, nil, false, nil},
+		{"windows double-click, a command", "windows", win, []string{"status"}, true, nil},
 	} {
-		got := bundleArgs(c.goos, c.exe, c.args)
-		if (len(got) == 1 && got[0] == "ui") != c.opens {
-			t.Errorf("bundleArgs(%s, %s, %v) = %v", c.goos, c.exe, c.args, got)
+		if got := launchArgs(c.goos, c.exe, c.args, c.clicked); !slices.Equal(got, c.want) {
+			t.Errorf("%s: launchArgs = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
